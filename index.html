@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>prepo-PA · précision d’atterrissage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.17.1">
+<link rel="stylesheet" href="style.css?v=1.18.0">
 </head>
 <body>
 <div id="map"></div>
@@ -172,6 +172,8 @@
     </div>
     <input type="file" id="importProfFile" accept=".json,application/json" class="hidden">
     <p class="hint">Fichier séparé des zones (prénom dans le nom du fichier). Importer une manœuvre remplace la tienne et s'applique à toutes tes zones ; les zones ne changent pas.</p>
+    <button id="btnResetProf" class="wide">↺ Revenir à la manœuvre par défaut</button>
+    <p class="hint">Remet les valeurs que l'appli propose à la première ouverture ; elle s'applique à toutes tes zones, qui ne changent pas.</p>
   </div>
 
 </section>
@@ -211,20 +213,20 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=1.17.1"></script>
-<script src="vendor/leaflet-rotate.js?v=1.17.1"></script>
-<script src="geo.js?v=1.17.1"></script>
-<script src="undo.js?v=1.17.1"></script>
-<script src="calib.js?v=1.17.1"></script>
-<script src="barb.js?v=1.17.1"></script>
-<script src="wmm.js?v=1.17.1"></script>
-<script src="clubs.js?v=1.17.1"></script>
-<script src="wind.js?v=1.17.1"></script>
-<script src="windpick.js?v=1.17.1"></script>
-<script src="pdfview.js?v=1.17.1"></script>
-<script src="lpmove.js?v=1.17.1"></script>
-<script src="app.js?v=1.17.1"></script>
-<script src="showmenu.js?v=1.17.1"></script>
-<script src="photo.js?v=1.17.1"></script>
+<script src="vendor/leaflet.js?v=1.18.0"></script>
+<script src="vendor/leaflet-rotate.js?v=1.18.0"></script>
+<script src="geo.js?v=1.18.0"></script>
+<script src="undo.js?v=1.18.0"></script>
+<script src="calib.js?v=1.18.0"></script>
+<script src="barb.js?v=1.18.0"></script>
+<script src="wmm.js?v=1.18.0"></script>
+<script src="clubs.js?v=1.18.0"></script>
+<script src="wind.js?v=1.18.0"></script>
+<script src="windpick.js?v=1.18.0"></script>
+<script src="pdfview.js?v=1.18.0"></script>
+<script src="lpmove.js?v=1.18.0"></script>
+<script src="app.js?v=1.18.0"></script>
+<script src="showmenu.js?v=1.18.0"></script>
+<script src="photo.js?v=1.18.0"></script>
 </body>
 </html>
