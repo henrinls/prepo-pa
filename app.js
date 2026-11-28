@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.18.0';
+const VERSION = '1.19.0';
 const APP_ID = 'pa';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -453,9 +453,13 @@ const targetIcon = L.divIcon({ className: 'target', iconSize: [34, 34], iconAnch
 // Libellé d'un repère : son nom, sinon sa distance à la cible ; deux repères (ou plus) à la même distance sont
 // distingués par leur position l'un par rapport à l'autre (N/S, E/O, puis 8 directions) — Henri, 20 nov. 2026
 const CARD8 = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+/* v1.19.0 (Henri, 28 nov. 2026) — repère « point cardinal » (r.card) : il s'appelle N, S, E ou O, le point cardinal le plus proche de la
+   direction cible → repère (magnétique, comme le cercle gradué), et rien d'autre (pas de distance). Recalculé s'il est déplacé. */
+const CARD4 = ['N', 'E', 'S', 'O'];
+function repCardOf(r) { const q = Geo.toLocal(current.target, r); return CARD4[Math.round(((Math.atan2(q.x, q.y) * 180 / Math.PI + 720 - declHere()) % 360) / 90) % 4]; }
 function repLabels() {
   const out = {}, groups = {};
-  current.reperes.forEach(r => { const d = Math.round(repDist(r)); (groups[d] = groups[d] || []).push(r); });
+  current.reperes.forEach(r => { if (r.card && current.target) { out[r.id] = repCardOf(r); return; } const d = Math.round(repDist(r)); (groups[d] = groups[d] || []).push(r); });
   Object.keys(groups).forEach(d => {
     const g = groups[d];
     if (g.length === 1) { out[g[0].id] = `${d} m`; return; }
@@ -541,7 +545,7 @@ function renderReperes(labs) {
 }
 async function renameRepere(id) {
   const r = current.reperes.find(x => x.id === id); if (!r) return;
-  const res = await ask(`Nom du repère (vide = sa distance à la cible, ${Math.round(repDist(r))} m) :`, r.name || '');
+  const res = await ask(r.card ? `Nom du repère (vide = son point cardinal, ${repCardOf(r)}) :` : `Nom du repère (vide = sa distance à la cible, ${Math.round(repDist(r))} m) :`, r.name || '');
   if (res === null) return;
   r.name = String(res).trim(); persist(); redraw();
 }
@@ -556,15 +560,16 @@ function resetMarkers() {
 }
 async function editRepere(id) { // appui court sur un repère de la carte : nom ou suppression
   const r = current.reperes.find(x => x.id === id); if (!r) return;
-  const res = await ask(`Repère à ${Math.round(repDist(r))} m de la cible. Nom (vide = sa distance) :`, r.name || '', 'Supprimer');
+  const res = await ask(`Repère à ${Math.round(repDist(r))} m de la cible. Nom (vide = ${r.card ? 'son point cardinal, ' + repCardOf(r) : 'sa distance'}) :`, r.name || '', 'Supprimer');
   if (res === 'DELETE') { current.reperes = current.reperes.filter(x => x.id !== id); persist(); redraw(); toast('Repère supprimé'); return; }
   if (res === null) return;
   r.name = String(res).trim(); persist(); redraw();
 }
-function addRepere(p) {
-  current.reperes.push({ id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), lat: p.lat, lng: p.lng, name: '' });
+function addRepere(p, card) {
+  const r = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), lat: p.lat, lng: p.lng, name: '' }; if (card) r.card = true;
+  current.reperes.push(r);
   current.show.reperes = true; persist(); redraw();
-  toast(`Repère placé à ${Math.round(repDist(p))} m de la cible. Touche-le pour le nommer ou le supprimer.`);
+  toast(card ? `Repère « ${repCardOf(r)} » placé. Touche-le pour le renommer ou le supprimer.` : `Repère placé à ${Math.round(repDist(p))} m de la cible. Touche-le pour le nommer ou le supprimer.`);
 }
 function setTarget(p) {
   current.target = p; persist(); redraw();
@@ -783,7 +788,7 @@ function syncPlaceBtn() {
   const open = placing === 'R' && repAddOpen;
   if (!open) repAddOpen = false;
   $('qRepAdd').classList.toggle('on', open || repMenu); $('repAddPop').classList.toggle('hidden', !repMenu);
-  if (repMenu) { // ◆ et 📡 à droite du ＋◆, l'un sous l'autre
+  if (repMenu) { // ◆, 📡 et rose des vents à droite du ＋◆, l'un sous l'autre
     const r = $('qRepAdd').getBoundingClientRect(), pop = $('repAddPop');
     pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(r.top + r.height / 2 - 22)}px`;
   }
@@ -792,13 +797,14 @@ function syncPlaceBtn() {
 // ◆ = repère libre (puis toucher la carte = repère là, ou un des deux points de la mesure = repère exactement dessus) ;
 // 📡 = repère à ma position GPS. La mesure n'est NI effacée NI quittée (ni à l'appui, ni après la pose).
 // 2e appui sur ＋◆ (menu ouvert ou pose en attente) = annuler ; toucher ailleurs ferme le menu.
-var repMenu = false;
+var repMenu = false, repCard = false; // repCard : le repère en cours de pose est un « point cardinal » (v1.19.0)
 $('qRepAdd').addEventListener('click', () => {
   if (repMenu || (placing === 'R' && repAddOpen)) { repMenu = false; if (placing === 'R') placing = null; repAddOpen = false; placeBanner(); syncPlaceBtn(); return; }
   if (!hasTarget()) return toast('Place d\'abord la cible');
   repMenu = true; syncPlaceBtn();
 });
-$('qRepFree').addEventListener('click', () => { repMenu = false; placing = 'R'; repAddOpen = true; placeBanner(); syncPlaceBtn(); }); // la mesure reste affichée
+$('qRepFree').addEventListener('click', () => { repMenu = false; repCard = false; placing = 'R'; repAddOpen = true; placeBanner(); syncPlaceBtn(); }); // la mesure reste affichée
+$('qRepCard').addEventListener('click', () => { repMenu = false; repCard = true; placing = 'R'; repAddOpen = true; placeBanner(); syncPlaceBtn(); }); /* v1.19.0 : repère nommé N, S, E ou O */
 $('qRepGps').addEventListener('click', () => gpsHere($('qRepGps'), p => { repMenu = false; syncPlaceBtn(); addRepere(p); }));
 document.addEventListener('pointerdown', e => { if (repMenu && !$('repAddPop').contains(e.target) && !$('qRepAdd').contains(e.target)) { repMenu = false; syncPlaceBtn(); } }, true);
 function endRepAdd() { repMenu = false; placing = null; repAddOpen = false; placeBanner(); syncPlaceBtn(); }
@@ -807,7 +813,7 @@ function measPtNear(ll) { // point de mesure à moins de 22 px de l'endroit touc
   ['a', 'b'].forEach(k => { if (!meas[k]) return; const d = P.distanceTo(map.latLngToContainerPoint(LL(meas[k]))); if (d < bd) { bd = d; best = { lat: meas[k].lat, lng: meas[k].lng }; } });
   return best;
 }
-function placeBanner() { setBanner(!placing ? null : placing === 'T' ? 'Touche la carte pour placer la cible.' : repAddOpen ? (meas.a ? 'Nouveau repère : touche la carte ou un point de la mesure.' : 'Nouveau repère : touche la carte.') : 'Touche la carte pour placer le repère.');
+function placeBanner() { setBanner(!placing ? null : placing === 'T' ? 'Touche la carte pour placer la cible.' : repAddOpen ? (repCard ? 'Point cardinal : touche ton repère sur la carte. Il s\'appellera N, S, E ou O selon sa direction depuis la cible.' : meas.a ? 'Nouveau repère : touche la carte ou un point de la mesure.' : 'Nouveau repère : touche la carte.') : 'Touche la carte pour placer le repère.');
   if (placing === 'T') bannerBtns([{ t: '📡 Ma position', fn: () => gpsHere($('btnGpsT'), p => { placing = null; syncPlaceBtn(); placeBanner(); map.setView(LL(p), Math.max(map.getZoom(), 17)); setTarget(p); }) }]); }
 /* v1.17.0 (26 nov. 2026, Henri) : boutons dans le bandeau jaune (comme le pas à pas d'ISV) ; « ✓ … » en vert */
 function bannerBtns(btns) {
@@ -861,7 +867,7 @@ $('qMeasure').addEventListener('click', () => {
 const measIcon = L.divIcon({ className: 'measpt', iconSize: [34, 34], iconAnchor: [17, 17], html: '<span></span>' });
 function measMarker(key) {
   const m = L.marker(LL(meas[key]), { draggable: false, icon: measIcon, zIndexOffset: 900 }).addTo(measLayer);
-  m.on('click', ev => { if (placing !== 'R') return; L.DomEvent.stopPropagation(ev); const p = { lat: meas[key].lat, lng: meas[key].lng }; endRepAdd(); addRepere(p); }); // ＋◆ puis appui sur un point de la mesure
+  m.on('click', ev => { if (placing !== 'R') return; L.DomEvent.stopPropagation(ev); const p = { lat: meas[key].lat, lng: meas[key].lng }, card = repAddOpen && repCard; endRepAdd(); addRepere(p, card); }); // ＋◆ puis appui sur un point de la mesure
   longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } });
   return m;
 }
@@ -907,9 +913,9 @@ map.on('click', e => {
   if (!placing && meas.active) { measureClick({ lat: e.latlng.lat, lng: e.latlng.lng }); return; }
   if (!placing) return;
   if (!current.id) { if (!namingZone) { namingZone = true; askZoneName().then(ok => { namingZone = false; if (ok) map.fire('click', e); }); } return; } // nom d'abord, puis le point
-  const k = placing, p = (k === 'R' && measPtNear(e.latlng)) || { lat: e.latlng.lat, lng: e.latlng.lng };
+  const k = placing, p = (k === 'R' && measPtNear(e.latlng)) || { lat: e.latlng.lat, lng: e.latlng.lng }, card = k === 'R' && repAddOpen && repCard;
   placing = null; repAddOpen = false; placeBanner(); syncPlaceBtn();
-  if (k === 'T') setTarget(p); else addRepere(p);
+  if (k === 'T') setTarget(p); else addRepere(p, card);
 });
 
 map.on('zoomend', redraw);
