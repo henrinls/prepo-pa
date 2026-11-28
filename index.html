@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>prepo-PA · précision d’atterrissage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.18.0">
+<link rel="stylesheet" href="style.css?v=1.19.0">
 </head>
 <body>
 <div id="map"></div>
@@ -37,6 +37,7 @@
 <div id="repAddPop" class="hidden">
   <button id="qRepFree" title="Repère libre : touche ensuite la carte ou un point de la mesure"><svg viewBox="0 0 24 24" width="24" height="24"><rect x="6.5" y="6.5" width="11" height="11" transform="rotate(45 12 12)" fill="#fff" stroke="#111" stroke-width="1.5"/></svg></button>
   <button id="qRepGps" title="Repère à ma position (GPS)"><span style="font-size:22px;line-height:1">📡</span></button>
+  <button id="qRepCard" title="Point cardinal : touche ensuite ton repère, il s'appellera N, S, E ou O selon sa direction depuis la cible"><svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="12" r="7.6" fill="none" stroke="#fff" stroke-width="1"/><path d="M12 1.6 14.1 9.9 22.4 12 14.1 14.1 12 22.4 9.9 14.1 1.6 12 9.9 9.9Z" fill="#fff" stroke="#111" stroke-width=".7" stroke-linejoin="round"/><path d="M12 1.6 14.1 9.9 12 12 9.9 9.9Z" fill="#ff2020"/><path d="M12 12 16.6 7.4M12 12 16.6 16.6M12 12 7.4 16.6M12 12 7.4 7.4" stroke="#fff" stroke-width="1.1"/></svg></button>
 </div>
 
 <nav id="quick">
@@ -96,7 +97,7 @@
       <button id="btnGpsR" class="wide">📡 Repère ici (GPS)</button>
     </div>
     <ul id="repList"></ul>
-    <p class="hint">Sans nom, un repère porte sa distance à la cible (deux à la même distance : N/S ou E/O selon leur position). « GPS » : tiens-toi sur le point, l'appli prend ta position exacte. Appui long sur la cible ou un repère pour le déplacer au doigt ; appui court sur un repère pour le nommer ou le supprimer. Ajout rapide : bouton ＋ à gauche de la carte.</p>
+    <p class="hint">Sans nom, un repère porte sa distance à la cible (deux à la même distance : N/S ou E/O selon leur position). « GPS » : tiens-toi sur le point, l'appli prend ta position exacte. Appui long sur la cible ou un repère pour le déplacer au doigt ; appui court sur un repère pour le nommer ou le supprimer. Ajout rapide : bouton ＋ à gauche de la carte ; la rose des vents y pose un repère « point cardinal », qui s'appelle seulement N, S, E ou O selon sa direction depuis la cible.</p>
     <p class="hint" id="axisInfo"></p>
 
     <h3>Altitude du terrain</h3>
@@ -213,20 +214,20 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=1.18.0"></script>
-<script src="vendor/leaflet-rotate.js?v=1.18.0"></script>
-<script src="geo.js?v=1.18.0"></script>
-<script src="undo.js?v=1.18.0"></script>
-<script src="calib.js?v=1.18.0"></script>
-<script src="barb.js?v=1.18.0"></script>
-<script src="wmm.js?v=1.18.0"></script>
-<script src="clubs.js?v=1.18.0"></script>
-<script src="wind.js?v=1.18.0"></script>
-<script src="windpick.js?v=1.18.0"></script>
-<script src="pdfview.js?v=1.18.0"></script>
-<script src="lpmove.js?v=1.18.0"></script>
-<script src="app.js?v=1.18.0"></script>
-<script src="showmenu.js?v=1.18.0"></script>
-<script src="photo.js?v=1.18.0"></script>
+<script src="vendor/leaflet.js?v=1.19.0"></script>
+<script src="vendor/leaflet-rotate.js?v=1.19.0"></script>
+<script src="geo.js?v=1.19.0"></script>
+<script src="undo.js?v=1.19.0"></script>
+<script src="calib.js?v=1.19.0"></script>
+<script src="barb.js?v=1.19.0"></script>
+<script src="wmm.js?v=1.19.0"></script>
+<script src="clubs.js?v=1.19.0"></script>
+<script src="wind.js?v=1.19.0"></script>
+<script src="windpick.js?v=1.19.0"></script>
+<script src="pdfview.js?v=1.19.0"></script>
+<script src="lpmove.js?v=1.19.0"></script>
+<script src="app.js?v=1.19.0"></script>
+<script src="showmenu.js?v=1.19.0"></script>
+<script src="photo.js?v=1.19.0"></script>
 </body>
 </html>
