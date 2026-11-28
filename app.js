@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.17.1';
+const VERSION = '1.18.0';
 const APP_ID = 'pa';
 // Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
 const BASEMAPS = {
@@ -21,9 +21,10 @@ const TILE_CACHE = 'pa-tiles-v1';
 // Réglages de la manœuvre (communs à toutes les zones) : secteur de finale, vent max, prépo par vent nul et au vent max
 const DEFAULT_PARAMS = {
   sector: 30, vmax: 7,
-  // Valeurs par défaut = manœuvre de Laura (export du 20 nov. 2026, validée par elle) — v1.0.0
-  d0: 120, s0: 100, h0: 160,    // prépo par vent nul (hauteur 160 m : correction d'Henri, 20 nov. 2026) : profondeur, déport latéral, hauteur (m)
-  dM: -30, sM: 30, hM: 30,      // prépo au vent max (profondeur négative = de l'autre côté de la cible)
+  // Valeurs par défaut = manœuvre de Laura (export du 28 nov. 2026, validée par elle sur le papier, pas encore essayée en saut) — v1.18.0
+  // (avant, v1.0.0, export du 20 nov. : d0 120, s0 100, h0 160, dM -30, sM 30, hM 30)
+  d0: 128, s0: 133, h0: 160,    // prépo par vent nul : profondeur, déport latéral, hauteur (m)
+  dM: -30, sM: 30, hM: 70,      // prépo au vent max (profondeur négative = de l'autre côté de la cible)
   zoneFrac: 0.5,                // prépo = segment perpendiculaire au vent, long comme la largeur du secteur à cette fraction de la distance de la prépo (0 = point)
   ticks: true,
   c20: true                     // cercle des 20 m autour de la cible (25 nov. 2026, demande d'Henri), indépendant du cercle des 100 m
@@ -1550,7 +1551,15 @@ $('importProfFile').addEventListener('change', async e => {
   zones.forEach(applyProfile); store.set('pa.zones', zones); applyProfile(current); persist(); fillInputs(); redraw();
   toast(`Manœuvre${fromWho(d)} importée`);
 });
-// Effacer : les zones seulement (et la zone en cours) — la manœuvre est gardée (pas de bouton pour l'effacer : la modifier à la main).
+// v1.18.0 (Henri, 28 nov. 2026) : revenir à la manœuvre par défaut (celle de l'appli à la première ouverture) ; les zones ne bougent pas.
+$('btnResetProf').addEventListener('click', async () => {
+  if (PROFILE_KEYS.every(k => +profile[k] === +DEFAULT_PARAMS[k])) { toast('Ta manœuvre est déjà celle par défaut'); return; }
+  if (!(await ask('Remplacer ta manœuvre par la manœuvre par défaut de l\'appli ? Elle s\'applique à toutes tes zones ; les zones ne changent pas. Pense à exporter ta manœuvre avant si tu veux la garder.'))) return;
+  PROFILE_KEYS.forEach(k => { profile[k] = DEFAULT_PARAMS[k]; }); store.set('pa.profile', profile);
+  zones.forEach(applyProfile); store.set('pa.zones', zones); applyProfile(current); persist(); fillInputs(); redraw();
+  toast('Manœuvre par défaut remise');
+});
+// Effacer : les zones seulement (et la zone en cours) — la manœuvre est gardée (pour la remettre par défaut : bouton de l'onglet Manœuvre).
 $('btnWipe').addEventListener('click', async () => {
   if (!(await ask('Effacer TOUTES les zones enregistrées (et la zone en cours) ? C\'est définitif. Ta manœuvre est gardée. Pense à exporter les zones avant si besoin.'))) return;
   ['pa.zones', 'pa.current'].forEach(k => { try { localStorage.removeItem(k); } catch (er) {} });
