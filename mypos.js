@@ -34,8 +34,10 @@
     draw();
     for (let i = waiters.length - 1; i >= 0; i--) { const w = waiters[i]; if (last.acc <= GOOD_ACC || Date.now() - w.t0 > 8000) { waiters.splice(i, 1); clearTimeout(w.to); w.ok({ lat: last.lat, lng: last.lng, acc: last.acc }); } }
   }
+  let told = false; /* v. 29/11 : un échec du suivi n'était dit nulle part (point bleu absent sans explication) → message une fois */
   function onErr(e) {
     if (e && e.code === 1) { denied = true; stop(); }
+    if (!told && !last && e && (e.code === 1 || e.code === 2)) { told = true; setTimeout(() => { if (root.toast) try { root.toast('Point bleu : ' + why(e).charAt(0).toLowerCase() + why(e).slice(1)); } catch (er) {} }, 1500); }
     if (e && e.code === 1) waiters.splice(0).forEach(w => { clearTimeout(w.to); w.err(why(e)); });
   }
   function start() {
