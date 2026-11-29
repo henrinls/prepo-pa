@@ -71,6 +71,8 @@
   function clearLayers() { mks.concat(axis, handle ? [handle] : []).forEach(l => { if (l && o && o.map.hasLayer(l)) o.map.removeLayer(l); }); mks = []; axis = []; handle = null; }
   function start(opts) {
     css(); if (mode) end(); o = opts; idx = 0; pts = []; watch(); o.map.on('moveend zoomend', refresh);
+    if (o.init && o.init.length) { /* v. 29/11 (Henri, PSV ✏️) : points déjà posés → directement la fenêtre du vent, points déplaçables */
+      pts = o.init.slice(); idx = pts.length; pts.forEach((p, i) => { if (p) addPoint(i, (o.steps && o.steps[i] && o.steps[i].color) || '#ff2020'); }); mode = 'place'; wind(); return; }
     if (o.steps && o.steps.length) { mode = 'place'; banner(o.steps[0].label, o.steps[0].gps, o.steps[0].skip); } else wind();
   }
   /* À appeler au début du clic sur la carte de l'appli : true = le clic est pris par l'étalonnage */
@@ -128,7 +130,7 @@
       <div class="row ax"><label>Axe (d'où il vient)</label><input id="c_dir" inputmode="numeric"> <span>° M</span></div>
       <div class="row st ax"><label></label><button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button></div>
       ${o.height ? `<div class="row"><label>${o.hLabel || 'Hauteur'}</label><input id="c_h" inputmode="decimal"> <span>m</span></div>` : ''}
-      ${(o.extra || []).map(f => f.text ? `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" type="text" style="flex:1;width:auto;text-align:left;font-size:15px" placeholder="${f.placeholder || ''}"></div>` : `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" inputmode="decimal" value="${String(f.value).replace('.', ',')}"> <span>${f.unit || ''}</span></div>`).join('')}
+      ${(o.extra || []).map(f => f.text ? `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" type="text" style="flex:1;width:auto;text-align:left;font-size:15px" placeholder="${f.placeholder || ''}" value="${String(f.value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></div>` : `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" inputmode="decimal" value="${String(f.value).replace('.', ',')}"> <span>${f.unit || ''}</span></div>`).join('')}
       <p class="hint">L'axe orange passe par ${o.anchorName || 'le point de référence'} : fais glisser le rond orange pour le tourner.</p>
       <div class="btns"><button id="c_no">Annuler</button><button id="c_ok" class="primary">Valider</button></div>`;
     p.querySelector('h4').textContent = o.title || 'Vent au moment du saut';
