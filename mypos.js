@@ -14,7 +14,7 @@
   const waiters = [];
   function why(e) {
     if (!navigator.geolocation) return 'Ce navigateur ne donne pas la position';
-    if (e && e.code === 1) return 'Position refusée : autorise la localisation pour cette appli (Réglages › Confidentialité › Service de localisation)';
+    if (e && e.code === 1) return 'Position refusée. Sur iPhone : Réglages › Apps › Safari › Localisation sur « Demander », puis ferme et rouvre l\'appli';
     if (e && e.code === 3) return 'Pas de position GPS au bout de 30 s : réessaie à découvert, téléphone hors de la poche';
     return 'Position GPS indisponible (pas de signal) : réessaie à découvert';
   }
