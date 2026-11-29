@@ -10,7 +10,7 @@
 (function (root) {
   const $ = id => document.getElementById(id);
   const n360 = a => ((a % 360) + 360) % 360;
-  let o = null, mode = null, idx = 0, pts = [], mks = [], w = { dir: 0, spd: 0 }, hTouched = false, axis = [], handle = null;
+  let o = null, mode = null, addIdx = null, windMsg = '', idx = 0, pts = [], mks = [], w = { dir: 0, spd: 0 }, hTouched = false, axis = [], handle = null;
   function css() {
     if ($('calCss')) return;
     const s = document.createElement('style'); s.id = 'calCss';
@@ -83,6 +83,10 @@
     return true;
   }
   function placeAt(p) {
+    if (addIdx != null) { /* v. 29/11 (Henri, PSV) : point manquant ajouté depuis la fenêtre du vent (ex. snap passé) */
+      const i = addIdx; addIdx = null; pts[i] = p; if (p) addPoint(i, (o.steps[i] && o.steps[i].color) || '#ff2020');
+      mode = 'wind'; hide(false); const b = document.querySelector(`#calPanel [data-add="${i}"]`); if (b && p) b.remove(); banner(windMsg); drawAxis(); return;
+    }
     const st = o.steps[idx];
     pts.push(p); if (p) addPoint(pts.length - 1, st.color);
     idx++;
@@ -122,7 +126,7 @@
   const num = el => parseFloat(String(el.value).trim().replace(',', '.'));
   function wind() {
     mode = 'wind'; w = { dir: n360(+o.wind.dir || 0), spd: Math.max(0, +o.wind.spd || 0) }; hTouched = false;
-    banner(`Règle le vent${o.height ? ' et la hauteur' : ''}, puis Valider. Appui long sur un point posé pour le déplacer.`);
+    windMsg = `Règle le vent${o.height ? ' et la hauteur' : ''}, puis Valider. Appui long sur un point posé pour le déplacer.`; banner(windMsg);
     let p = $('calPanel'); if (p) p.remove();
     p = document.createElement('div'); p.id = 'calPanel';
     p.innerHTML = `<div class="grip" title="Réduire / agrandir"><i></i></div><h4></h4>
@@ -131,6 +135,7 @@
       <div class="row st ax"><label></label><button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button></div>
       ${o.height ? `<div class="row"><label>${o.hLabel || 'Hauteur'}</label><input id="c_h" inputmode="decimal"> <span>m</span></div>` : ''}
       ${(o.extra || []).map(f => f.text ? `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" type="text" style="flex:1;width:auto;text-align:left;font-size:15px" placeholder="${f.placeholder || ''}" value="${String(f.value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></div>` : `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" inputmode="decimal" value="${String(f.value).replace('.', ',')}"> <span>${f.unit || ''}</span></div>`).join('')}
+      ${(o.steps || []).map((s, i) => (s.add && !pts[i]) ? `<div class="row"><button data-add="${i}" style="flex:1;height:40px">${s.add}</button></div>` : '').join('')}
       <p class="hint">L'axe orange passe par ${o.anchorName || 'le point de référence'} : fais glisser le rond orange pour le tourner.</p>
       <div class="btns"><button id="c_no">Annuler</button><button id="c_ok" class="primary">Valider</button></div>`;
     p.querySelector('h4').textContent = o.title || 'Vent au moment du saut';
@@ -147,6 +152,7 @@
     const setMini = on => p.classList.toggle('mini', on);
     grip.addEventListener('pointerdown', e => { y0 = e.clientY; try { grip.setPointerCapture(e.pointerId); } catch (er) {} });
     grip.addEventListener('pointerup', e => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; if (dy > 25) setMini(true); else if (dy < -25) setMini(false); else setMini(!p.classList.contains('mini')); });
+    p.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.add, s = o.steps[i]; addIdx = i; mode = 'place'; hide(true); banner(s.addLabel || s.label, s.gps); }));
     $('c_no').onclick = cancel;
     $('c_ok').onclick = () => {
       const h = o.height ? num($('c_h')) : null;
@@ -163,7 +169,7 @@
     if (o) { o.map.off('zoomend rotate viewreset', drawAxis); o.map.off('moveend zoomend', refresh); }
     const p = $('calPanel'); if (p) p.remove();
     hideBanner();
-    clearLayers(); const was = mode; mode = null;
+    clearLayers(); const was = mode; mode = null; addIdx = null;
     if (was && o && o.onEnd) o.onEnd();
   }
   function cancel() { end(); if (root.toast) try { root.toast('Étalonnage annulé'); } catch (e) {} }
