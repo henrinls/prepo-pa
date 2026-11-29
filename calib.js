@@ -5,6 +5,7 @@
    L'axe du vent est dessiné en pointillés orange passant par le point de référence (cible ou porte) ; une poignée à son bout
    (côté d'où vient le vent) se fait glisser pour le tourner. Valider rend la main à l'appli (onOk), qui met à jour la manœuvre.
    opts de start : { map, steps: [{ label, color }], anchor: pts => ll (reçoit les points posés), wind: { dir (vrai), spd (m/s) }, decl: () => degrés,
+                     (step.skip : libellé d'un bouton « passer » — le point vaut alors null dans pts ; step.gps : bouton « 📡 Ma position »)
                      height: v => hauteur par défaut (ou null : pas de hauteur demandée), hLabel, extra: [{ id, label, unit, value }] (champs en plus), title, onOk({ pts, dir, spd, h }), onEnd() } */
 (function (root) {
   const $ = id => document.getElementById(id);
@@ -37,7 +38,7 @@
     });
   }
   let cur = null; /* consigne en cours (v3.31.5 / 1.16.4, Henri : le bandeau jaune reste affiché, même en déplaçant un point) */
-  function refresh() { if (mode && cur) banner(cur.t, cur.gps); }
+  function refresh() { if (mode && cur) banner(cur.t, cur.gps, cur.skip); }
   /* v3.31.6 / 1.16.5 (Henri) : zoomer ou déplacer la carte redessine l'appli, qui masquait le bandeau → s'il est masqué pendant
      l'étalonnage, on le remet aussitôt (observateur sur sa classe), et après chaque déplacement / zoom de la carte */
   let obs = null;
@@ -46,8 +47,8 @@
     obs = new MutationObserver(() => { if (mode && cur && b.classList.contains('hidden')) setTimeout(refresh, 0); });
     obs.observe(b, { attributes: true, attributeFilter: ['class'] });
   }
-  function banner(t, gps) {
-    cur = { t, gps };
+  function banner(t, gps, skip) {
+    cur = { t, gps, skip };
     const b = $('banner'); if (!b) return;
     b.textContent = t; b.classList.remove('hidden');
     if (gps && navigator.geolocation) { /* v3.31.4 (Henri) : proposer la position GPS actuelle (ex. porte de l'étalonnage inverse) */
@@ -57,6 +58,11 @@
           () => { g.disabled = false; g.textContent = '📡 Ma position'; if (root.toast) try { root.toast('Position GPS indisponible'); } catch (er) {} }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }); };
       b.append(' ', g);
     }
+    if (skip && mode === 'place') { /* v. 29/11 (Henri, PSV) : étape facultative (snap) → bouton pour la passer */
+      const s = document.createElement('button'); s.className = 'calGps'; s.textContent = skip;
+      s.onclick = e => { e.stopPropagation(); if (mode === 'place') placeAt(null); };
+      b.append(' ', s);
+    }
     const c = document.createElement('button'); c.className = 'bcancel'; c.textContent = '✕'; c.title = 'Annuler l\'étalonnage';
     c.onclick = e => { e.stopPropagation(); cancel(); };
     b.classList.add('hasx'); b.append(c);
@@ -65,7 +71,7 @@
   function clearLayers() { mks.concat(axis, handle ? [handle] : []).forEach(l => { if (l && o && o.map.hasLayer(l)) o.map.removeLayer(l); }); mks = []; axis = []; handle = null; }
   function start(opts) {
     css(); if (mode) end(); o = opts; idx = 0; pts = []; watch(); o.map.on('moveend zoomend', refresh);
-    if (o.steps && o.steps.length) { mode = 'place'; banner(o.steps[0].label, o.steps[0].gps); } else wind();
+    if (o.steps && o.steps.length) { mode = 'place'; banner(o.steps[0].label, o.steps[0].gps, o.steps[0].skip); } else wind();
   }
   /* À appeler au début du clic sur la carte de l'appli : true = le clic est pris par l'étalonnage */
   function onMapClick(e) {
@@ -76,9 +82,9 @@
   }
   function placeAt(p) {
     const st = o.steps[idx];
-    pts.push(p); addPoint(pts.length - 1, st.color);
+    pts.push(p); if (p) addPoint(pts.length - 1, st.color);
     idx++;
-    if (idx < o.steps.length) banner(o.steps[idx].label, o.steps[idx].gps); else wind();
+    if (idx < o.steps.length) banner(o.steps[idx].label, o.steps[idx].gps, o.steps[idx].skip); else wind();
   }
   /* v3.31.3 / 1.16.2 (Henri) : un point posé reste déplaçable (appui long puis glisser), même pendant l'étape suivante */
   function addPoint(i, color) {

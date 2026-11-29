@@ -14,7 +14,7 @@
   const waiters = [];
   function why(e) {
     if (!navigator.geolocation) return 'Ce navigateur ne donne pas la position';
-    if (e && e.code === 1) return 'Position refusée. Sur iPhone : Réglages › Apps › Safari › Localisation sur « Demander », puis ferme et rouvre l\'appli';
+    if (e && e.code === 1) return 'Position refusée. Sur iPhone : ouvre la page de l\'appli dans Safari › « aA » › Réglages du site web › Position : Autoriser, puis ferme et rouvre l\'appli';
     if (e && e.code === 3) return 'Pas de position GPS au bout de 30 s : réessaie à découvert, téléphone hors de la poche';
     return 'Position GPS indisponible (pas de signal) : réessaie à découvert';
   }
@@ -25,8 +25,11 @@
     else { ring.setLatLng(ll); ring.setRadius(r); }
     if (!dot) {
       dot = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: '#2f80ff', fillOpacity: 1, interactive: false }).addTo(lmap);
-      try { posMarker = dot; } catch (er) {} // l'ancien point bleu de « ⌖ » des applis (même variable)
     } else dot.setLatLng(ll);
+    /* v. 29/11 (Henri : DEUX points bleus) : au démarrage, l'appli demande la position (locate) AVANT le chargement de mypos.js ;
+       si sa réponse arrivait avant le premier point du suivi, l'appli créait son propre point bleu, ensuite figé là où il était.
+       → un seul point bleu : celui de l'appli est retiré et remplacé par celui-ci. */
+    try { if (typeof posMarker !== 'undefined' && posMarker && posMarker !== dot) { if (lmap.hasLayer(posMarker)) lmap.removeLayer(posMarker); } posMarker = dot; } catch (er) {}
     ring.bringToBack && ring.bringToBack();
   }
   function onFix(p) {
