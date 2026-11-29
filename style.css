@@ -38,7 +38,7 @@ ul{list-style:none;padding:0;margin:0}
 #dialog,#pdfReady,#nzDlg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
 #dialog .box,#pdfReady .box,#nzDlg .box{background:#1d1d1d;border-radius:14px;padding:16px;width:100%;max-width:380px}
 #dialog input{margin:8px 0 12px}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom));background:#333;color:#fff;padding:9px 14px;border-radius:10px;z-index:2100;max-width:90vw;text-align:center;font-size:14px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom));background:#333;color:#fff;padding:9px 14px;border-radius:10px;z-index:2100;max-width:90vw;text-align:center;font-size:14px;pointer-events:none}
 .dot span{display:block;border-radius:50%;border:2px solid #111;box-shadow:0 0 0 1.5px rgba(255,255,255,.8)}
 .dot b{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);white-space:nowrap;font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
 .dot.big span{border-width:3px}
