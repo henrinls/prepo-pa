@@ -74,4 +74,9 @@ const LPMove = (() => {
   const hook = () => { const b = document.getElementById('banner'); if (b) obs.observe(b, { attributes: true, childList: true, subtree: true, characterData: true }); obs.observe(document.body, { childList: true }); all(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
   window.addEventListener('resize', () => setTimeout(all, 300));
+  /* 08/12/2026 (capture d'Henri, trace-isv) : bandeau posé pendant que le clavier décalait l'écran (nom de la zone) → il restait collé tout en haut, sous l'heure.
+     Il est maintenant recalé dès que l'écran visible bouge (clavier qui se ferme, rotation) et après la fin d'une saisie. */
+  const later = () => { setTimeout(all, 60); setTimeout(all, 400); setTimeout(all, 1000); };
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', later); window.visualViewport.addEventListener('scroll', later); }
+  document.addEventListener('focusout', later); window.addEventListener('orientationchange', later); document.addEventListener('visibilitychange', () => { if (!document.hidden) later(); });
 })();
