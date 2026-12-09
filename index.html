@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>prepo-PA · précision d’atterrissage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.21.8">
+<link rel="stylesheet" href="style.css?v=1.22.0">
 </head>
 <body>
 <div id="map"></div>
@@ -105,20 +105,20 @@
     <div class="grid2"><div><label>Corrigée (m), vide = auto</label><input id="z_elev" inputmode="numeric"></div><div><p class="hint" id="elevAuto"></p></div></div>
 
     <h3>Fond de carte</h3>
-    <div class="row seg segbm">
-      <button id="bmEsri">🛰 Satellite</button>
-      <button id="bmIgn">✈︎ IGN France</button>
-      <button id="bmPhoto">🗺 Carte géoréf.</button>
-    </div>
-    <p class="hint">IGN : photos aériennes officielles, souvent plus nettes et plus récentes, mais seulement en France. Carte géoréférencée : ta propre carte, photo ou image de la zone, calée à la main sur la carte ; autour d'elle, le dernier fond choisi. Le hors-ligne et le PDF utilisent le fond choisi.</p>
-    <p class="hint warnline" id="photoWarn">⚠️ Carte géoréférencée à partir d'une photo : uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol). Une photo oblique ne peut pas se caler sur la carte.</p>
+    <div id="bgList" class="bglist"></div>
+    <div class="row"><button id="bgMixBtn" class="wide">Superposer en transparence</button></div>
+    <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun (il reste affiché tant que les deux sont superposés ; retouche le bouton pour revenir au 1er fond). Satellite Esri (monde), photos IGN (France), carte topo (Plan IGN en France, OpenTopoMap ailleurs, pas téléchargeable pour le hors-ligne). Automatique : tous les fonds importés de la zone, le plus précis dessus ; autour d'eux, le fond choisi dans Param. Le choix est gardé pour chaque zone ; le PDF reprend ce qui est affiché.</p>
+    <h3>Fonds de carte importés</h3>
+    <ul id="bgfList" class="bgflist"></ul>
+    <div class="row"><button id="bgfImport" class="wide">📂 Importer un fond de carte</button></div>
+    <input type="file" id="bgfFile" multiple class="hidden">
+    <p class="hint">GeoTIFF (découpé sur le téléphone, écran gardé allumé en noir : laisse l'appli ouverte) ou MBTiles (prêt à l'emploi) ; un .zip qui en contient est ouvert. Plusieurs fonds peuvent se superposer. Ils restent sur ce téléphone (pas dans l'export).</p>
+    <h3>Photos géoréférencées</h3>
+    <div id="bgPhotos" class="bgphotos"></div>
+    <div class="row"><button id="bgGeoref" class="wide">📷 Géoréférencer une photo</button></div>
     <input type="file" id="photoFile" accept="image/*" class="hidden">
-    <div id="photoCtl" class="hidden">
-      <div class="row grid2"><button id="photoRecal" class="wide">🎯 Recaler</button><button id="btnPhoto" class="wide">📷 Remplacer la photo</button></div>
-      <div class="row"><label>Transparence de la photo</label><input type="range" id="photoOpacity" min="10" max="100" step="5"></div>
-      <div class="row"><button id="photoDel" class="wide danger">🗑 Supprimer la photo</button></div>
-    </div>
-    <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. La photo reste sur ce téléphone (pas dans l'export).</p>
+    <p class="hint warnline" id="photoWarn">⚠️ Uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol) ou une carte scannée. Une photo oblique ne peut pas se caler sur la carte.</p>
+    <p class="hint">Calage en 4 appuis : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. La photo est ensuite posée en transparence sur la carte de ton choix pour vérifier le calage ; « Valider », puis donne-lui un nom : elle devient un fond de carte comme les autres (seule ou superposée). Autant de photos que tu veux par zone ; elles restent sur ce téléphone (pas dans l'export). ✎ renommer, 🎯 recaler, 🗑 supprimer.</p>
 
 
     <h3>Export</h3>
@@ -167,6 +167,8 @@
       <div><label>Fraction de la distance (0 = point)</label><input id="p_zoneFrac" inputmode="decimal"></div>
     </div>
     <p class="hint">La prépo est un segment perpendiculaire au vent, centré sur le point de prépo. Sa longueur = largeur du secteur à cette fraction de la distance cible → prépo (0,5 = à mi-distance ; 0,67 = aux 2/3 ; 0 = simple point).</p>
+    <h3>Fond de carte</h3>
+    <div class="grid2"><div><label>Fond Internet autour d'un fond qui ne couvre pas tout (fond importé, photo)</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select></div><div></div></div>
     <h3>Sauvegarde de la manœuvre</h3>
     <div class="row grid2">
       <button id="btnExportProf" class="wide">⬆︎ Exporter la manœuvre</button>
@@ -215,21 +217,24 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=1.21.8"></script>
-<script src="vendor/leaflet-rotate.js?v=1.21.8"></script>
-<script src="geo.js?v=1.21.8"></script>
-<script src="undo.js?v=1.21.8"></script>
-<script src="calib.js?v=1.21.8"></script>
-<script src="barb.js?v=1.21.8"></script>
-<script src="wmm.js?v=1.21.8"></script>
-<script src="clubs.js?v=1.21.8"></script>
-<script src="wind.js?v=1.21.8"></script>
-<script src="windpick.js?v=1.21.8"></script>
-<script src="pdfview.js?v=1.21.8"></script>
-<script src="lpmove.js?v=1.21.8"></script>
-<script src="app.js?v=1.21.8"></script>
-<script src="mypos.js?v=1.21.8"></script>
-<script src="showmenu.js?v=1.21.8"></script>
-<script src="photo.js?v=1.21.8"></script>
+<script src="vendor/leaflet.js?v=1.22.0"></script>
+<script src="vendor/leaflet-rotate.js?v=1.22.0"></script>
+<script src="geo.js?v=1.22.0"></script>
+<script src="undo.js?v=1.22.0"></script>
+<script src="calib.js?v=1.22.0"></script>
+<script src="barb.js?v=1.22.0"></script>
+<script src="wmm.js?v=1.22.0"></script>
+<script src="clubs.js?v=1.22.0"></script>
+<script src="wind.js?v=1.22.0"></script>
+<script src="windpick.js?v=1.22.0"></script>
+<script src="pdfview.js?v=1.22.0"></script>
+<script src="lpmove.js?v=1.22.0"></script>
+<script src="terrain.js?v=1.22.0"></script>
+<script src="tiles.js?v=1.22.0"></script>
+<script src="bgfiles.js?v=1.22.0"></script>
+<script src="fonds.js?v=1.22.0"></script>
+<script src="app.js?v=1.22.0"></script>
+<script src="mypos.js?v=1.22.0"></script>
+<script src="showmenu.js?v=1.22.0"></script>
 </body>
 </html>

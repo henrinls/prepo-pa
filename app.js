@@ -10,13 +10,9 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.21.8';
+const VERSION = '1.22.0';
 const APP_ID = 'pa';
-// Fonds de carte : Esri (monde entier) ou photos aériennes IGN (France, licence ouverte : hors-ligne et PDF autorisés)
-const BASEMAPS = {
-  esri: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: 'Imagerie © Esri, Maxar, Earthstar Geographics', maxNative: 19 },
-  ign: { url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', attr: 'Photos aériennes © IGN – Géoplateforme', maxNative: 19 }
-};
+// Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
 // Réglages de la manœuvre (communs à toutes les zones) : secteur de finale, vent max, prépo par vent nul et au vent max
 const DEFAULT_PARAMS = {
@@ -170,20 +166,7 @@ function figurePoints() {
 const map = L.map('map', { zoomControl: false, maxZoom: 22, zoomSnap: 0.05, attributionControl: true,
   rotate: true, touchRotate: true, bearing: current.bearing || 0, rotateControl: false, touchPitch: false, pitchDrag: false, shiftKeyRotate: true })
   .setView([current.center.lat, current.center.lng], current.zoom);
-let basemap = (store.get('pa.basemap', 'esri') in BASEMAPS) ? store.get('pa.basemap', 'esri') : 'esri';
-let baseLayer = null, tileFails = 0;
-function setBasemap(k, msg) {
-  basemap = BASEMAPS[k] ? k : 'esri'; store.set('pa.basemap', basemap);
-  if (baseLayer) map.removeLayer(baseLayer);
-  const B = BASEMAPS[basemap]; tileFails = 0;
-  baseLayer = L.tileLayer(B.url, { maxNativeZoom: B.maxNative, maxZoom: 22, crossOrigin: 'anonymous', attribution: B.attr }).addTo(map);
-  baseLayer.on('tileerror', () => { if (++tileFails === 12 && basemap === 'ign') toast('Photos IGN indisponibles ici (hors France ou pas de réseau) : repasse sur « Satellite »'); });
-  const phOn = !!($('bmPhoto') && $('bmPhoto').classList.contains('on')); $('bmEsri').classList.toggle('on', !phOn && basemap === 'esri'); $('bmIgn').classList.toggle('on', !phOn && basemap === 'ign');
-  if (msg) toast(basemap === 'ign' ? 'Fond : photos aériennes IGN (France)' : 'Fond : satellite Esri (monde)');
-}
-setBasemap(basemap);
-$('bmEsri').addEventListener('click', () => { if (typeof Photo !== 'undefined') Photo.hide(); setBasemap('esri', true); }); /* photo calée = 3e choix du fond (21 nov. 2026) */
-$('bmIgn').addEventListener('click', () => { if (typeof Photo !== 'undefined') Photo.hide(); setBasemap('ign', true); }); /* photo calée = 3e choix du fond (21 nov. 2026) */
+/* 09/12/2026 : le fond de carte est choisi dans fonds.js (applyBg, appelé à chaque dessin par Photo.sync) */
 L.control.zoom({ position: 'bottomright' }).addTo(map);
 L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
 map.on('moveend', () => { current.center = map.getCenter(); current.zoom = map.getZoom(); store.set('pa.current', current); });
@@ -1055,7 +1038,7 @@ function renderZones() {
     };
     const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => {
       if (!(await ask(`Supprimer « ${z.name} » ?`))) return;
-      zones = zones.filter(x => x.id !== z.id); store.set('pa.zones', zones); if ((typeof Photo !== 'undefined')) Photo.remove(z.id);
+      zones = zones.filter(x => x.id !== z.id); store.set('pa.zones', zones); Fonds.dropZone(z); /* photos géoréférencées et fonds importés de la zone */
       if (current.id === z.id) { // la zone affichée disparaît : carte vide, au même endroit
         current = newZone(map.getCenter()); applyProfile(current); current.zoom = map.getZoom();
         resetMarkers(); placing = null; persist(); fillInputs(); redraw();
@@ -1211,7 +1194,7 @@ $('btnAxisUp').addEventListener('click', () => {
 $('btnFit').addEventListener('click', () => { if (hasTarget()) fitFigure(); else toast('Place d\'abord la cible'); });
 
 // ---------- Images satellite (cache commun carte / hors-ligne / PDF) ----------
-const tileUrl = (z, x, y, src) => BASEMAPS[src || basemap].url.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+const tileUrl = (z, x, y, src) => tileUrlOf(z, x, y, src); /* fonds.js */
 async function getTileBlob(url) {
   // Réponse lisible (CORS) obligatoire pour pouvoir dessiner l'image dans le PDF
   if ('caches' in window) {
@@ -1262,7 +1245,7 @@ async function downloadOffline(id) {
   if (!('caches' in window)) { toast('Hors-ligne non pris en charge ici'); return; }
   if (dlProgress[id]) return;
   const z = id === current.id ? current : zones.find(x => x.id === id); if (!z || !z.target) return;
-  const uniq = offlineTiles(z), total = uniq.length;
+  const uniq = [...new Set(Fonds.offlineSrc(z).flatMap(b => offlineTiles(z, b)))], total = uniq.length; /* 09/12/2026 : satellite, et en France photos IGN et Plan IGN */
   if (!(await ask(`Télécharger les photos de « ${z.name} » pour le hors-ligne : ${total} images, environ ${Math.round(total * 25 / 1024)} Mo ?`))) return;
   let done = 0, fail = 0; dlProgress[id] = `0/${total}`; renderZones();
   const worker = async () => {
@@ -1342,25 +1325,9 @@ async function renderPdfCanvas() {
   const corners = [[0, 0], [W, 0], [0, H], [W, H]].map(([X, Y]) => unrot({ x: (X - W / 2) / s + cxr, y: (Y - mapCY) / s + cyr }));
   const wx0 = Math.min(...corners.map(p => p.x)) / f, wx1 = Math.max(...corners.map(p => p.x)) / f;
   const wy0 = Math.min(...corners.map(p => p.y)) / f, wy1 = Math.max(...corners.map(p => p.y)) / f;
-  const jobs = [];
-  let fails = 0;
-  for (let tx = Math.floor(wx0 / 256); tx <= Math.floor(wx1 / 256); tx++)
-    for (let ty = Math.floor(wy0 / 256); ty <= Math.floor(wy1 / 256); ty++) jobs.push({ tx, ty });
-  g.save();
-  g.translate(W / 2, mapCY); g.scale(s, s); g.translate(-cxr, -cyr); g.rotate(-th); g.translate(-c0.x, -c0.y);
-  const run = async () => {
-    while (jobs.length) {
-      const { tx, ty } = jobs.shift();
-      try {
-        const img = await createImageBitmap(await getTileBlob(tileUrl(z, tx, ty)));
-        const size = 256 * f;
-        g.drawImage(img, tx * size, ty * size, size + 0.5 * f, size + 0.5 * f);
-      } catch (e) { fails++; }
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, run));
-  g.restore();
-  if ((typeof Photo !== 'undefined')) { try { await Photo.drawPdf(g, toC); } catch (e) {} }
+  /* 09/12/2026 : le fond tel qu'il est affiché (fonds.js) : fond autour, 1er fond, 2e fond mélangé, fonds importés, photos géoréférencées */
+  const tf = ctx => { ctx.translate(W / 2, mapCY); ctx.scale(s, s); ctx.translate(-cxr, -cyr); ctx.rotate(-th); ctx.translate(-c0.x, -c0.y); };
+  const fails = await Fonds.paintPdf(g, { W, H, tf, toC, Z0, z, X0: wx0 * f, X1: wx1 * f, Y0: wy0 * f, Y1: wy1 * f, getTileBlob });
 
   // ---- Tracé ----
   const u = W / 1000;
@@ -1479,7 +1446,7 @@ async function renderPdfCanvas() {
     (+p.zoneFrac > 0) ? `Prépo : segment de ${r0(fg ? fg.segLen : 0)} m = largeur du secteur à ${fmt1(+p.zoneFrac)} × distance de la prépo` : 'Prépo : point',
     `Chemin jaune : prépos de 0 à ${p.vmax} m/s (chiffres = vent en m/s)`
   ].forEach((s2, i) => tx(s2, col2, l0 + i * lh, '#eee'));
-  tx(`${BASEMAPS[basemap].attr} · prepo-PA v${VERSION}`, W - 20 * u, H - 10 * u, '#888', 8, false, 'right');
+  tx(`${bgCredit()} · prepo-PA v${VERSION}`, W - 20 * u, H - 10 * u, '#888', 8, false, 'right');
 
   return { canvas: cv, landscape, fails };
 }
