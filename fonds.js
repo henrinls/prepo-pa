@@ -16,7 +16,13 @@
 (function (root) {
   const q = id => document.getElementById(id);
   /* styles du module (identiques dans les 4 applis) */
-  { const st = document.createElement('style'); st.id = 'fondsCss'; st.textContent = `.bglist{display:flex;flex-direction:column;gap:6px;margin:6px 0} .bglist button{text-align:left;padding:9px 10px;font-size:14px;display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis} .bglist button.on{background:#1f6fb2;border-color:#1f6fb2;color:#fff} .bglist button.on2{background:#2c2c2c;border-color:#ffd400;color:#fff;box-shadow:inset 0 0 0 1px #ffd400} .bglist button.bgimp{color:#aaa;font-size:13px} .bglist .bgn{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#111;font-weight:800;font-size:12px} .bglist button.on2 .bgn{background:#ffd400} #bgMixBtn.on{background:#ffd400;border-color:#ffd400;color:#111;font-weight:700} #bgMix{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;column-gap:8px;row-gap:2px;align-items:center;background:rgba(10,10,10,.88);border:2px solid #ffd400;color:#fff;padding:4px 10px 2px;border-radius:12px;z-index:990;font-size:12px;font-weight:700;box-sizing:border-box;width:min(92vw,420px)} #bgMix.hidden{display:none} #bgMix span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #bgMix #bgMixA{grid-row:1;grid-column:1}#bgMix #bgMixB{grid-row:1;grid-column:2;text-align:right;color:#ffd400} #bgMix input{grid-row:2;grid-column:1 / span 2;width:100%;margin:0;height:26px;accent-color:#ffd400} .bgphotos{display:flex;flex-direction:column;gap:6px;margin:6px 0} .bgph{display:flex;align-items:center;gap:6px}.bgph span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px} .bgph button{min-width:40px;height:36px;padding:0 8px} #calChk{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:1300;background:#121212;isolation:isolate;border:2px solid #ffd400;border-radius:14px;padding:10px 12px;color:#eee;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px;margin:0 auto} #calChk.hidden{display:none}#calChk b{font-size:15px;color:#fff}#calChk small{color:#aaa} #calChk label{display:flex;align-items:center;gap:10px;justify-content:space-between}#calChk label input[type=range]{flex:1;accent-color:#ffd400}#calChk select{flex:1;max-width:60%} #calChk .ccb{display:flex;gap:8px}#calChk .ccb button{flex:1;padding:9px 6px}`; document.head.append(st); }
+  { const st = document.createElement('style'); st.id = 'fondsCss'; st.textContent = `.bglist{display:flex;flex-direction:column;gap:6px;margin:6px 0} .bglist button{text-align:left;padding:9px 10px;font-size:14px;display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis} .bglist button.on{background:#1f6fb2;border-color:#1f6fb2;color:#fff} .bglist button.on2{background:#2c2c2c;border-color:#ffd400;color:#fff;box-shadow:inset 0 0 0 1px #ffd400} .bglist button.bgimp{color:#aaa;font-size:13px} .bglist .bgn{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:10px;background:#fff;color:#111;font-weight:800;font-size:12px} .bglist button.on2 .bgn{background:#ffd400} #bgMixBtn.on{background:#ffd400;border-color:#ffd400;color:#111;font-weight:700} #bgMix{position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));width:34px;height:130px;z-index:990;background:none;border:0;padding:0}
+#bgMix.hidden{display:none}
+#bgMix input{position:absolute;left:50%;top:50%;width:130px;height:34px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);-webkit-appearance:none;appearance:none;background:transparent;border:0;outline:none;box-shadow:none;padding:0;border-radius:0;touch-action:none}
+#bgMix input::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.7)}
+#bgMix input::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.7)}
+#bgMix input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7.5px;border-radius:50%;background:rgba(255,212,0,.9);border:1.5px solid rgba(0,0,0,.55);box-shadow:0 0 3px rgba(0,0,0,.5)}
+#bgMix input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:rgba(255,212,0,.9);border:1.5px solid rgba(0,0,0,.55)} .bgphotos{display:flex;flex-direction:column;gap:6px;margin:6px 0} .bgph{display:flex;align-items:center;gap:6px}.bgph span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px} .bgph button{min-width:40px;height:36px;padding:0 8px} #calChk{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:1300;background:#121212;isolation:isolate;border:2px solid #ffd400;border-radius:14px;padding:10px 12px;color:#eee;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px;margin:0 auto} #calChk.hidden{display:none}#calChk b{font-size:15px;color:#fff}#calChk small{color:#aaa} #calChk label{display:flex;align-items:center;gap:10px;justify-content:space-between}#calChk label input[type=range]{flex:1;accent-color:#ffd400}#calChk select{flex:1;max-width:60%} #calChk .ccb{display:flex;gap:8px}#calChk .ccb button{flex:1;padding:9px 6px}`; document.head.append(st); }
   const uidF = p => (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---------- sources Internet ----------
@@ -220,14 +226,14 @@
         pl.append(r); }); }
     const bar = mixBar(); bar.classList.toggle('hidden', !P.b || !!(cal && cal.step === 5));
     if (P.b) { q('bgMixR').value = Math.round(P.mix * 100); mixLabels(P, Math.round(P.mix * 100)); } }
-  function mixBar() { let b = q('bgMix'); if (!b) { b = document.createElement('div'); b.id = 'bgMix'; b.className = 'hidden'; b.innerHTML = '<span id="bgMixA"></span><input type="range" id="bgMixR" min="0" max="100" step="1" aria-label="Part du 2e fond"><span id="bgMixB"></span>'; document.body.append(b); }
+  function mixBar() { let b = q('bgMix'); if (!b) { b = document.createElement('div'); b.id = 'bgMix'; b.className = 'hidden'; b.innerHTML = '<input type="range" id="bgMixR" min="0" max="100" step="1" aria-label="Part du 2e fond">'; /* v0.70.0 (Henri) : curseur seul, vertical, sans fond ni texte, au-dessus du zoom +/− ; en haut = 2e fond */ document.body.append(b); }
     if (!b.dataset.wired) { b.dataset.wired = '1';
       q('bgMixR').addEventListener('input', e => { const S = bgState(); S.mix = Math.max(0, Math.min(1, (+e.target.value) / 100)); bgPanes.bgB.style.opacity = String(S.mix); mixLabels(bgPick(), Math.round(S.mix * 100)); });
       q('bgMixR').addEventListener('change', () => persist());
       if (window.ResizeObserver) { const ro = new ResizeObserver(() => placeBottomBoxes()); BOTTOM.concat(['bgMix', 'quick']).forEach(id => { const e = q(id); if (e) ro.observe(e); }); }
       window.addEventListener('resize', () => placeBottomBoxes()); }
     return b; }
-  function mixLabels(P, v) { if (!P.b) return; q('bgMixA').textContent = `${100 - v} % · ${bgLabel(P.a, true)}`; q('bgMixB').textContent = `${v} % · ${bgLabel(P.b, true)}`; } /* la part d'abord : le nom peut être coupé, pas la part */
+  function mixLabels(P, v) { if (!P.b) return; const t = `${bgLabel(P.a, true)} ${100 - v} % · ${bgLabel(P.b, true)} ${v} % (en haut)`; const R = q('bgMixR'); R.title = t; R.setAttribute('aria-valuetext', t); } /* plus de texte affiché (Henri) : seulement l'info-bulle et l'accessibilité */
   function bgTap(k) { const S = bgState(), P = bgPick();
     if (bgArm || P.b) { if (k === P.a) { toast('Choisis un autre fond que le premier'); return; }
       S.a = P.a; if (bgArm) S.mix = 0.5; S.b = k; bgArm = false; persist(); applyBg(); try { closeSheet(); } catch (e) {} return; }
@@ -242,19 +248,17 @@
     const nm = k => isNetSrc(k) ? `${BASEMAPS[netSrc(k)].name} (${BASEMAPS[netSrc(k)].credit})` : bgLabel(k, true);
     const v = Math.round(P.mix * 100), U = bgUnderKey(P);
     return (P.b ? `Fonds : ${nm(P.a)} ${100 - v} % + ${nm(P.b)} ${v} %` : `Fond : ${nm(P.a)}`) + (U ? ` ; autour : ${nm(U)}` : ''); }
-  /* curseur de mélange : au-dessus des bandeaux et fenêtres du bas de chaque appli, à droite des boutons de gauche */
+  /* curseur de mélange (v0.70.0, Henri) : vertical, à droite, juste au-dessus du zoom +/− (centré sur lui) ; monte au-dessus de tout
+     ce qui est visible dans sa colonne (bandeaux, fenêtres du bas, légende) */
   const BOTTOM = ['stepBar', 'sumWarn', 'cutBox', 'windBox', 'zxBar', 'zvBar', 'archBar', 'measureBox', 'calChk', 'recBar', 'liveBar'];
   function placeBottomBoxes() { try { placeMix(); } catch (e) {} try { if (typeof placeMeasBox === 'function') placeMeasBox(); } catch (e) {} }
   function placeMix() { const b = q('bgMix'); if (!b || b.classList.contains('hidden')) return;
-    const qb = [...document.querySelectorAll('#quick button')].map(r => r.getBoundingClientRect()).filter(r => r.height);
-    const l = qb.length ? Math.round(Math.max(...qb.map(r => r.right)) + 8) : 12, r = innerWidth - 12;
-    if (qb.length) { b.style.left = l + 'px'; b.style.transform = 'none'; b.style.width = b.style.maxWidth = (r - l) + 'px'; } else { b.style.left = b.style.transform = b.style.maxWidth = b.style.width = ''; }
     const vis = e => e && e !== b && !e.classList.contains('hidden') && !e.classList.contains('off') && e.offsetHeight && getComputedStyle(e).display !== 'none';
-    const measAbove = typeof placeMeasBox === 'function'; /* trace-isv : la fenêtre de mesure s'empile au-dessus du curseur */
-    const els = BOTTOM.filter(i => !(measAbove && i === 'measureBox')).map(q).concat([document.querySelector('.leaflet-control-zoom'), q('legend')]);
-    const L0 = qb.length ? l : innerWidth / 2 - 210, R0 = qb.length ? r : innerWidth / 2 + 210; /* seulement ce qui est sous le curseur (zoom +/−, légende…) */
-    const tops = els.filter(vis).map(e => e.getBoundingClientRect()).filter(R => R.right > L0 && R.left < R0).map(R => R.top);
-    b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 8)}px` : ''; }
+    const zc = document.querySelector('.leaflet-control-zoom'), Z = vis(zc) ? zc.getBoundingClientRect() : null, w = b.offsetWidth || 34;
+    const right = Z ? Math.round(innerWidth - (Z.left + Z.right) / 2 - w / 2) : 10; b.style.right = right + 'px';
+    const L0 = innerWidth - right - w, R0 = innerWidth - right;
+    const tops = BOTTOM.map(q).concat([zc, q('legend')]).filter(vis).map(e => e.getBoundingClientRect()).filter(R => R.right > L0 && R.left < R0 && R.top > innerHeight / 3).map(R => R.top);
+    b.style.bottom = tops.length ? `${Math.round(innerHeight - Math.min(...tops) + 6)}px` : ''; }
 
   // ---------- PDF : le fond tel qu'il est affiché ----------
   /* o = { W, H, tf(ctx) : repère « pixels monde au zoom Z0 », toC(ll) : point de la page, Z0, z : zoom des images, X0, X1, Y0, Y1 : étendue
