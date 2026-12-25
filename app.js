@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.23.0';
+const VERSION = '1.24.0';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -253,7 +253,7 @@ function draw() {
   placeMarkers();
 }
 // Secteur et prépo ne sont jamais recréés : un élément retiré de la page pendant un geste ne reçoit plus le doigt
-let sectorPoly = null, axisHit = null, prepoMk = null;
+let sectorPoly = null, axisHit = null, prepoMk = null, axisMk = null, axisMkDrag = false;
 function syncSector(f, sh) {
   if (f && sh && sh.sector) {
     const lls = [LL(current.target), ...f.arc.map(LL)];
@@ -265,7 +265,15 @@ function syncSector(f, sh) {
     const lls = f.axis.map(LL);
     if (!axisHit) { axisHit = L.polyline(lls, { color: '#000', opacity: 0.001, weight: 30, interactive: true, className: 'axishit' }).addTo(map); sectorDrag(axisHit); }
     else axisHit.setLatLngs(lls);
-  } else if (axisHit) { map.removeLayer(axisHit); axisHit = null; }
+    /* v1.24.0 (Henri, 25/12) : poignée visible au bout de la bissectrice — on la prend et on tourne tout de suite, sans appui long.
+       Persistante (setLatLng, jamais setIcon) ; pas recalée pendant qu'on la tire, sinon elle se bat avec le doigt. */
+    const end = f.axis[f.axis.length - 1];
+    if (!axisMk) { axisMk = L.marker(LL(end), { draggable: true, keyboard: false, zIndexOffset: 1300, icon: L.divIcon({ className: 'axh', iconSize: [44, 44], iconAnchor: [22, 22], html: '<span></span>' }) }).addTo(map);
+      axisMk.on('dragstart', () => { axisMkDrag = true; axisMk.getElement() && axisMk.getElement().classList.add('lifting'); })
+        .on('drag', e => sectorRotate(e.target.getLatLng()))
+        .on('dragend', () => { axisMkDrag = false; axisMk.getElement() && axisMk.getElement().classList.remove('lifting'); sectorRotated(); }); }
+    else if (!axisMkDrag) axisMk.setLatLng(LL(end));
+  } else { if (axisHit) { map.removeLayer(axisHit); axisHit = null; } if (axisMk) { map.removeLayer(axisMk); axisMk = null; axisMkDrag = false; } }
 }
 function syncPrepoMk(f, sh) {
   // Avec un segment, le point rouge disparaît : il reste une poignée invisible au milieu du segment (appui long + glisser)
@@ -341,12 +349,14 @@ function figLines(f, sh, toP, roseR) {
 function roundMag(dirTrue) { return n360(Math.round(n360(dirTrue - declHere())) + declHere()); } // direction ronde en magnétique
 function sectorDrag(poly) {
   const el = poly.getElement ? poly.getElement() : poly._path; if (!el) return;
-  longPressDrag({ getElement: () => el, setLatLng: () => {} }, ll => {
-    const v = Geo.toLocal(current.target, ll); if (Math.hypot(v.x, v.y) < 2) return;
-    current.forceDir = roundMag(Math.atan2(v.x, v.y) * 180 / Math.PI + 180); // le secteur s'ouvre sous le vent : le vent vient de l'autre côté
-    drawLight(); syncQuick();
-  }, () => { persist(); syncForced(); redraw(); toast(`Direction du vent forcée : ${hdg(current.forceDir)} · ✕ pour revenir au vent d'Internet`); });
+  longPressDrag({ getElement: () => el, setLatLng: () => {} }, sectorRotate, sectorRotated);
 }
+function sectorRotate(ll) {
+  const v = Geo.toLocal(current.target, ll); if (Math.hypot(v.x, v.y) < 2) return;
+  current.forceDir = roundMag(Math.atan2(v.x, v.y) * 180 / Math.PI + 180); // le secteur s'ouvre sous le vent : le vent vient de l'autre côté
+  drawLight(); syncQuick();
+}
+function sectorRotated() { persist(); syncForced(); redraw(); toast(`Direction du vent forcée : ${hdg(current.forceDir)} · ✕ pour revenir au vent d'Internet`); }
 function speedFromPoint(ll) { // projette le doigt sur le chemin des prépos (droite de 0 au vent max) → force du vent
   const vm = Math.max(0.1, +current.params.vmax || 7), A = prepoAt(0).v, B = prepoAt(vm).v, P = Geo.toLocal(current.target, ll);
   const dx = B.x - A.x, dy = B.y - A.y, L2 = dx * dx + dy * dy; if (L2 < 1) return null;

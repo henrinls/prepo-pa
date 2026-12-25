@@ -212,3 +212,11 @@ button,input,select,label,a{touch-action:manipulation}
 #calPanel.off{display:none!important}
 #windsBox .calhint{display:none;color:#ffd400;margin:0 0 4px}#windsBox.calpick .calhint{display:block}
 #windsBox.calpick tr.pickw{cursor:pointer}#windsBox.calpick tr.pickw:active td{background:#2f80ff55}
+
+/* v1.24.0 (Henri, 25/12) : un appui long sur le secteur sélectionnait le texte de la carte (« Copier / Chercher / Traduire » d'iOS) → rien n'est sélectionnable sur la carte, sauf les champs de saisie */
+#map,#map *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#map input,#map textarea{-webkit-user-select:text;user-select:text}
+/* poignée visible au bout de la bissectrice du secteur (zone d'appui 44 px) */
+.axh{background:none;border:0;cursor:grab;touch-action:none}
+.axh span{display:block;width:18px;height:18px;margin:13px;border-radius:50%;background:#ff8c00;border:2.5px solid #fff;box-shadow:0 0 0 1.5px #000a,0 1px 4px #000a;box-sizing:border-box;transition:transform .12s}
+.axh.lifting span{transform:scale(1.4)}
