@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.24.1';
+const VERSION = '1.24.2';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -200,22 +200,27 @@ let lightT = 0;
 function drawLight() { const n = performance.now(); if (n - lightT > 60) { lightT = n; draw(); } }
 const mPerPx = ll => 40075016.686 * Math.cos(ll.lat * Math.PI / 180) / Math.pow(2, map.getZoom() + 8);
 
+/* v1.24.2 (repris de setup-psv 3.41.3) : le bandeau jaune sert aussi à d'autres modes (point des vents, photo géoréférencée, étalonnage), qui n'utilisent
+   pas placing. Le redessin (zoom compris) n'efface ou ne remplace que les consignes de l'appli elle-même (bannerOwn), jamais celles de ces modes. */
+var bannerOwn = false;
+function bannerHeld() { return (typeof WindPick !== 'undefined' && WindPick.isActive()) || (typeof Calib !== 'undefined' && !!Calib.mode) || (!bannerOwn && !$('banner').classList.contains('hidden')); }
 function draw() {
   fig.clearLayers(); grads.clearLayers();
   if ((typeof Photo !== 'undefined')) Photo.sync();
   updateInfo(); syncQuick(); syncPlaceBtn();
   if (!hasTarget()) {
-    if (placing) placeBanner(); else if (current.id) { setBanner('Il manque la cible.'); bannerBtns([{ t: '▶ Poser la cible', fn: () => { stopMeasure(); closeSheet(); repAddOpen = false; placing = 'T'; syncPlaceBtn(); placeBanner(); } }]); } /* v1.17.0 : action directe, plus de chemin dans les menus */
-    else setBanner('Pour commencer : ☰ → ＋ Nouvelle zone.');
+    if (bannerHeld()) { /* consigne d'un autre mode : on n'y touche pas */ }
+    else if (placing) placeBanner(); else if (current.id) { setBanner('Il manque la cible.', true); bannerBtns([{ t: '▶ Poser la cible', fn: () => { stopMeasure(); closeSheet(); repAddOpen = false; placing = 'T'; syncPlaceBtn(); placeBanner(); } }]); } /* v1.17.0 : action directe, plus de chemin dans les menus */
+    else setBanner('Pour commencer : ☰ → ＋ Nouvelle zone.', true);
     syncSector(null); syncPrepoMk(null); placeMarkers(); return;
   }
-  if (!placing) setBanner(hasWind() ? null : 'Pas de vent : prévision pas encore téléchargée (réseau ?). Bouton 🌬 pour la voir ou forcer le vent.');
+  if (!placing && !bannerHeld()) setBanner(hasWind() ? null : 'Pas de vent : prévision pas encore téléchargée (réseau ?). Bouton 🌬 pour la voir ou forcer le vent.', true);
   const f = figure(), sh = current.show;
   if (f) {
     // Graduations en degrés autour de la cible (pour lire la direction du vent)
     if (current.params.ticks !== false) degRing(current.target, ROSE_R, '#ffffff');
     if (current.params.c20 !== false) L.circle(LL(current.target), { radius: C20_R, color: '#ffffff', weight: 1, opacity: .9, fill: false, dashArray: '2 4', interactive: false }).addTo(grads);
-    // Secteur de finale : sommet sur la cible, ouvert côté sous le vent, jusqu'à la prépo affichée
+    // Secteur de finale : sommet sur la cible, ouvert côté sous le vent, jusqu'au cercle des 100 m
     syncSector(f, sh); // secteur persistant (appui long + tourner = forcer la direction du vent)
     if (sh.sector) L.polyline(f.axis.map(LL), { color: C_SECTOR, weight: 1, dashArray: '5 5', interactive: false }).addTo(fig); // bissectrice en pointillé, plus fine que le contour
     // Chemin des prépos de 0 au vent max, gradué tous les 1 m/s
@@ -663,14 +668,14 @@ function updateInfo() {
   const f = figure();
   $('axisInfo').textContent = !hasTarget() ? 'Cible pas encore placée.'
     : !hasWind() ? 'Pas de vent : pas de prévision (réseau ?) et rien de forcé — bouton 🌬.'
-    : `Vent ${isForced() ? 'forcé' : 'Internet'} du ${hdg(finalHeading())} (${cardOf(finalHeading())}) · ${fmt1(windSpd())} m/s · finale au ${hdg(finalHeading())} · prépo ${current.side === 'D' ? 'à droite' : 'à gauche'} : ${Math.round(f.cur.d)} m en profondeur, ${Math.round(f.cur.s)} m de déport, ${Math.round(f.cur.h)} m de hauteur`;
+    : `Vent ${isForced() ? 'forcé' : 'Internet'} du ${hdg(finalHeading())} (${cardOf(magOf(finalHeading()))}) · ${fmt1(windSpd())} m/s · finale au ${hdg(finalHeading())} · prépo ${current.side === 'D' ? 'à droite' : 'à gauche'} : ${Math.round(f.cur.d)} m en profondeur, ${Math.round(f.cur.s)} m de déport, ${Math.round(f.cur.h)} m de hauteur`;
 }
 
 // ---------- Interface ----------
 // Élément absent (ex. page en cache d'une version plus ancienne) : on renvoie un élément fantôme
 // plutôt que de planter toute l'appli.
 function $(id) { return document.getElementById(id) || document.createElement('div'); }
-function setBanner(t) { const b = $('banner'); if (!t) b.classList.add('hidden'); else { b.textContent = t; b.classList.remove('hidden', 'hasx'); addPlaceCancel(); } }
+function setBanner(t, own) { bannerOwn = !!own; /* own : consigne de l'appli elle-même, que draw() peut remplacer */ const b = $('banner'); if (!t) b.classList.add('hidden'); else { b.textContent = t; b.classList.remove('hidden', 'hasx'); addPlaceCancel(); } }
 // Pendant un placement (toucher la carte), bouton « ✕ Annuler » dans le bandeau (21 nov. 2026, demande d'Henri)
 function addPlaceCancel() {
   let p = null; try { p = placing; } catch (e) { return; } // placing pas encore déclaré au tout début
@@ -815,7 +820,7 @@ function measPtNear(ll) { // point de mesure à moins de 22 px de l'endroit touc
   ['a', 'b'].forEach(k => { if (!meas[k]) return; const d = P.distanceTo(map.latLngToContainerPoint(LL(meas[k]))); if (d < bd) { bd = d; best = { lat: meas[k].lat, lng: meas[k].lng }; } });
   return best;
 }
-function placeBanner() { setBanner(!placing ? null : placing === 'T' ? 'Touche la carte pour placer la cible.' : repAddOpen ? (repCard ? `Points cardinaux : touche tes repères sur la carte (N, S, E ou O selon leur direction depuis la cible). ${cardMissing().length ? 'Manquent : ' + cardMissing().join(', ') : 'Les 4 sont déjà posés'}. ＋◆ pour finir.` : (meas.a ? 'Repères : touche la carte ou un point de la mesure, autant que tu veux.' : 'Repères : touche la carte, autant que tu veux.') + ' ＋◆ pour finir.') : 'Touche la carte pour placer le repère.');
+function placeBanner() { setBanner(!placing ? null : placing === 'T' ? 'Touche la carte pour placer la cible.' : repAddOpen ? (repCard ? `Points cardinaux : touche tes repères sur la carte (N, S, E ou O selon leur direction depuis la cible). ${cardMissing().length ? 'Manquent : ' + cardMissing().join(', ') : 'Les 4 sont déjà posés'}. ＋◆ pour finir.` : (meas.a ? 'Repères : touche la carte ou un point de la mesure, autant que tu veux.' : 'Repères : touche la carte, autant que tu veux.') + ' ＋◆ pour finir.') : 'Touche la carte pour placer le repère.', true);
   if (placing === 'T') bannerBtns([{ t: '📡 Ma position', fn: () => gpsHere($('btnGpsT'), p => { placing = null; syncPlaceBtn(); placeBanner(); map.setView(LL(p), Math.max(map.getZoom(), 17)); setTarget(p); }) }]); }
 /* v1.17.0 (26 nov. 2026, Henri) : boutons dans le bandeau jaune (comme le pas à pas d'ISV) ; « ✓ … » en vert */
 function bannerBtns(btns) {
@@ -827,7 +832,8 @@ function bannerBtns(btns) {
 ['T', 'R'].forEach(k => $('btnPlace' + k).addEventListener('click', () => {
   if (placing === k) { placing = null; placeBanner(); syncPlaceBtn(); return; } // 2e appui : annule
   if (k === 'R' && !hasTarget()) return toast('Place d\'abord la cible');
-  stopMeasure(); repAddOpen = false; placing = k; syncPlaceBtn(); placeBanner(); closeSheet();
+  if (k === 'T') stopMeasure(); else measSusp = null; /* v1.24.2 : poser un repère n'efface jamais la mesure, même depuis l'onglet Zones */
+  repAddOpen = false; placing = k; syncPlaceBtn(); placeBanner(); closeSheet();
 }));
 function gpsHere(btn, then) {
   if (!navigator.geolocation) return toast('Géolocalisation indisponible');
@@ -1447,7 +1453,7 @@ async function renderPdfCanvas() {
   tx(`${current.name}`, col1, l0, '#fff', fs * 1.3, true);
   tx(`${new Date().toLocaleDateString('fr-FR')} · secteur de finale ${p.sector}°`, col1, l0 + lh * 1.2, '#bbb');
   if (fg) {
-    tx(`Vent ${isForced() ? 'forcé' : 'Internet (' + Wind.fmtWhen(Wind.when) + ')'} du ${hdg(finalHeading())} (${cardOf(finalHeading())}) · ${fmt1(windSpd())} m/s · finale au ${hdg(finalHeading())}`, col1, l0 + lh * 2.4, C_SECTOR, fs, true);
+    tx(`Vent ${isForced() ? 'forcé' : 'Internet (' + Wind.fmtWhen(Wind.when) + ')'} du ${hdg(finalHeading())} (${cardOf(magOf(finalHeading()))}) · ${fmt1(windSpd())} m/s · finale au ${hdg(finalHeading())}`, col1, l0 + lh * 2.4, C_SECTOR, fs, true);
     tx(`Prépo ${current.side === 'D' ? 'à droite' : 'à gauche'} : ${r0(fg.cur.d)} m prof. · ${r0(fg.cur.s)} m déport · ${r0(fg.cur.h)} m haut.`, col1, l0 + lh * 3.4, C_PREPO, fs, true);
   }
   [
