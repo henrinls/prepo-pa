@@ -240,7 +240,7 @@
     S.a = k; S.b = null; persist(); applyBg(); }
   function bgChoose(k) { const S = bgState(); S.a = k; S.b = null; bgArm = false; persist(); applyBg(); }
   function mixBtn() { const S = bgState(), P = bgPick();
-    if (P.b || bgArm) { S.a = P.a; S.b = null; bgArm = false; persist(); applyBg(); return; }
+    if (P.b || bgArm) { S.a = P.a; S.b = null; bgArm = false; persist(); applyBg(); renderBgUi(); return; } /* v0.91.1 (Henri, 22/12) : 2e appui = sortir de l'option ; sans renderBgUi le bouton restait sur « Touche maintenant le 2e fond… » */
     if (bgSources().length < 2) { toast('Il faut au moins deux fonds de carte'); return; }
     bgArm = true; renderBgUi(); }
   /* mention des sources (PDF) : noms, parts du mélange, crédits des fonds Internet */
