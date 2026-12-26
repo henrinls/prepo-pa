@@ -3,12 +3,8 @@
 Appli web (PWA, sans serveur ni compilation) de précision d'atterrissage : cible, secteur de finale face au vent, prépo entre vent nul et vent max, chemin 0 → vent max, repères, cercles des 20 m et des 100 m, mesure, étalonnage sur la carte, vents, PDF.
 En ligne : https://henrinls.github.io/prepo-pa/ (GitHub Pages, branche main). Auteur : Henri. Sert à plusieurs personnes : ne pas supposer que l'utilisateur est l'auteur. Textes de l'appli et commentaires en français.
 
-Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri et chaque piège rencontré. Le dépôt est public : jamais de jeton, de mot de passe ni d'information personnelle ici.
-
-## Début de session
-1. Travailler dans `Documents/02-Parachutisme/07-Applis para (conception)/prepo-PA/prepo-pa` (y cloner le dépôt s'il manque), jamais dans un dossier temporaire. Ne pas toucher aux autres fichiers d'Henri autour.
-2. `git status`, puis `git pull`, puis lire ce fichier. Modifications non commitées : le dire à Henri avant de continuer.
-3. Copie temporaire trouvée : vérifier qu'elle n'a rien de non commité ou de non poussé, et ne pas la supprimer sans son accord.
+Ce fichier porte ce qui est propre à prepo-pa. Les règles communes aux applis d'Henri (début de session, fichiers communs aux applis carte, étapes pour publier, outils du Mac, manière de travailler avec lui) sont dans le `CLAUDE.md` du dossier « 07-Applis para (conception) » de son Mac, chargé tout seul quand le dépôt est à sa place : `prepo-PA/prepo-pa`. Dépôt cloné ailleurs, sans ce fichier : le dire à Henri avant toute modification.
+Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège rencontré (court, vérifié dans le code). Le dépôt est public : jamais de jeton, de mot de passe ni d'information personnelle.
 
 ## Rôle des fichiers
 | Fichier | Rôle |
@@ -29,27 +25,11 @@ Ce fichier est la mémoire du projet : y ajouter chaque règle donnée par Henri
 Ordre de chargement : tous les modules **avant** app.js, sauf mypos.js et showmenu.js **après**.
 Dans le code : `current` = zone ouverte, `profile` = manœuvre, `d0/s0/h0` et `dM/sM/hM` = profondeur, déport, hauteur par vent nul et au vent max, `side` = prépo à droite (D) ou à gauche (G). Clés de stockage `pa.*` (même site que les autres applis).
 
-## Publier une version
-1. Numéro : 3e chiffre = correction ; 2e = nouvelle fonction ou ergonomie visible ; 1er = refonte.
-2. Changer `VERSION` (app.js), `APP_CACHE` (sw.js, `pa-app-v…`) et tous les `?v=` (index.html, 20 lignes). Avec A = ancien et N = nouveau numéro :
-   `A=1.24.2 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
-3. Nouveau fichier JS : dans index.html (avec `?v=`) **et** dans `APP_FILES` de sw.js.
-4. `node --check` sur chaque JS modifié. Sur le Mac d'Henri, ni node ni gh : prendre le node fourni avec Playwright (`playwright/driver/node`).
-5. Essai dans un navigateur sans écran (Playwright installé dans un dossier jetable, avec le Chrome d'Henri : `channel='chrome'`), format téléphone, service worker bloqué, prévision simulée : comparer avant / après, avec et sans cible, et relever les erreurs JS. Pas de banc d'essai dans ce dépôt.
-6. Commit « vX.Y.Z : … », push sur main (accès GitHub dans le trousseau). Push refusé : le jeton a sans doute expiré, le dire à Henri ; ne jamais lui demander de le coller.
-7. Vérifier la publication : `curl -s "https://api.github.com/repos/henrinls/prepo-pa/actions/runs?per_page=1" | grep -E '"(head_sha|status|conclusion)"'`, puis le numéro dans `app.js` en ligne.
-8. Dire à Henri : la version, ce qui a changé, la cause du bug, ce que Claude a choisi lui-même, ce qui n'a pas pu être testé.
-
-## Fichiers communs aux applis carte (comparés le 26/12/2026)
-Applis : prepo-pa, setup-psv, trace-isv, vecteur-largage (dépôts henrinls/…).
-- Identiques dans les 4 : clubs.js, lpmove.js, mypos.js, terrain.js, tiles.js, undo.js, windpick.js, wmm.js.
-- fonds.js : identique, sauf une ligne propre à trace-isv (message « Pose d'abord la ZMT… »).
-- pdfview.js : identique à setup-psv et vecteur-largage ; trace-isv a sa version (`saSrc`, appli autonome).
-- geo.js : identique à trace-isv et vecteur-largage ; setup-psv a la sienne (`turnGeom`) : ne pas échanger les deux.
-- calib.js, wind.js, barb.js : identiques à setup-psv.
-- showmenu.js, bgfiles.js : identiques à setup-psv et vecteur-largage.
-
-Fichier commun à modifier : le changer seulement ici, jamais dans le dépôt d'une autre appli, puis donner à Henri le texte exact à coller dans les sessions des autres applis.
+## Publier une version (ce qui est propre à prepo-pa)
+Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
+- Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `pa-app-v…`) et tous les `?v=` (index.html, 20 lignes). Avec A = ancien et N = nouveau numéro :
+  `A=1.24.2 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+- Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après, avec et sans cible, et en relevant les erreurs JS.
 
 ## Vocabulaire
 - **Prépo** = prépositionnement. **Approche** = de la prépo à l'entrée du secteur. **Finale** = de l'entrée du secteur à la cible.
@@ -83,6 +63,7 @@ Fichier commun à modifier : le changer seulement ici, jamais dans le dépôt d'
 - iPhone : après une saisie, remettre la page en place (`focusout`), sinon les appuis tombent à côté.
 - Partage de fichier : jamais de `title` dans `navigator.share` (iOS ajoute un .txt).
 - Garder les `?v=` et le `no-cache` de sw.js. Pas de rechargement automatique pendant qu'une question est affichée.
+<<<<<<< Updated upstream
 
 ## Manière de travailler avec Henri
 - En français, franc et bref ; commentaires d'abord, livrable en dernier. Il dicte : corriger la dictée sans le dire.
@@ -90,3 +71,5 @@ Fichier commun à modifier : le changer seulement ici, jamais dans le dépôt d'
 - Une valeur arbitraire va dans les réglages de l'appli, pas en dur.
 - Bug vu en passant : le corriger et le dire.
 - Questions et arbitrages : toujours sous forme de questionnaire à boutons (`AskUserQuestion`), choix conseillé en premier, jamais une question laissée dans le texte.
+=======
+>>>>>>> Stashed changes
