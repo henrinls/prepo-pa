@@ -53,7 +53,7 @@ Fichier commun à modifier : le changer seulement ici, jamais dans le dépôt d'
 
 ## Vocabulaire
 - **Prépo** = prépositionnement. **Approche** = de la prépo à l'entrée du secteur. **Finale** = de l'entrée du secteur à la cible.
-- « Cercle » (des 20 m, des 100 m), jamais « rond ».
+- « Cercle » (des 20 m, des 100 m), jamais « rond ». Exception voulue par Henri : « le rond orange », la poignée du vent de l'étalonnage (calib.js) ; ne pas le changer.
 - Tous les caps affichés ou saisis sont magnétiques, notés « ° M » (`hdg`, `magOf`) ; un point cardinal affiché se calcule aussi sur le cap magnétique.
 - Prépo « à droite / à gauche » : face à la cible, face au vent. Profondeur négative = de l'autre côté de la cible.
 - Onglets **Manœuvre** et **Zones**. Chemin jaune = prépos de 0 au vent max.
@@ -89,3 +89,4 @@ Fichier commun à modifier : le changer seulement ici, jamais dans le dépôt d'
 - S'il veut seulement discuter : pas de code.
 - Une valeur arbitraire va dans les réglages de l'appli, pas en dur.
 - Bug vu en passant : le corriger et le dire.
+- Questions et arbitrages : toujours sous forme de questionnaire à boutons (`AskUserQuestion`), choix conseillé en premier, jamais une question laissée dans le texte.
