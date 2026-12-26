@@ -163,7 +163,7 @@
     catch (e) { toast('Image illisible'); } }
   async function recal(id) { const ph = photoById(id); if (!ph) return; const blob = await getBlob(ph.key).catch(() => null); if (!blob) return toast('Photo introuvable sur ce téléphone');
     cal = { blob, zone: current.id, w: ph.w, h: ph.h, step: 1, pts: {}, editId: id, name: ph.name, op: 0.6 }; startCal(); }
-  function startCal() { try { closeSheet(); } catch (e) {} try { stopMeasure(); } catch (e) {} chkBar.classList.add('hidden'); showCalImg(); }
+  function startCal() { try { closeSheet(); } catch (e) {} try { measPause(true); } catch (e) {} chkBar.classList.add('hidden'); showCalImg(); }
   let calUrl = null;
   function showCalImg() { const n = cal.step === 1 ? 1 : 2;
     q('calText').innerHTML = `<b>Point ${n} / 2 sur la photo</b> : touche un détail bien net et facile à retrouver sur la carte (angle de bâtiment, croisement, coin de piste…)${n === 2 ? ', <b>loin du premier</b>' : ''}.`;
@@ -193,7 +193,7 @@
     try { map.fitBounds(L.latLngBounds(corners(cal.ph).map(ll => [ll.lat, ll.lng])), { paddingTopLeft: [70, 120], paddingBottomRight: [20, chkBar.offsetHeight + 30] }); } catch (err) {}
     return true; }
   function endCal(msg) { q('calBox').classList.add('hidden'); try { setBanner(null); } catch (e) {} chkBar.classList.add('hidden');
-    if (calUrl) { URL.revokeObjectURL(calUrl); calUrl = null; } if (msg && cal) toast(msg); cal = null; q('calImg').dataset.z = 1; q('calImg').style.width = '100%'; applyBg(); try { redraw(); } catch (e) {} }
+    if (calUrl) { URL.revokeObjectURL(calUrl); calUrl = null; } if (msg && cal) toast(msg); cal = null; try { measPause(false); } catch (e) {} q('calImg').dataset.z = 1; q('calImg').style.width = '100%'; applyBg(); try { redraw(); } catch (e) {} }
   /* barre de vérification : la photo posée en transparence sur la carte choisie dessous */
   const chkBar = document.createElement('div'); chkBar.id = 'calChk'; chkBar.className = 'hidden';
   chkBar.innerHTML = '<b>Vérifie le calage</b><small>La photo est posée sur la carte, en transparence : les détails doivent se superposer.</small>'

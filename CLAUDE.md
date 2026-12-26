@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `profile` = manœuvre, `d0/s0/h0` et `d
 ## Publier une version (ce qui est propre à prepo-pa)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `pa-app-v…`) et tous les `?v=` (index.html, 20 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=1.24.6 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=1.24.7 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après, avec et sans cible, et en relevant les erreurs JS.
 
 ## Vocabulaire
@@ -43,14 +43,14 @@ Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Secteur : sommet sur la cible, centré sur l'axe du vent, ouvert sous le vent, toujours jusqu'au cercle des 100 m (`ROSE_R`), pas jusqu'à la prépo.
 - Segment de prépo : perpendiculaire au vent, long comme la largeur du secteur à `zoneFrac` × distance de la prépo (0 = simple point).
 - **Barbule** : toujours le vent réel (`netWind`), jamais le vent forcé ; seule sa place suit le vent utilisé, pour rester hors du secteur.
-- Réglages communs à toutes les zones (règle commune) : ici, la manœuvre. Valeurs par défaut (`DEFAULT_PARAMS`) = une vraie manœuvre, choisie par Henri : ne pas les changer sans son accord. Deux commentaires d'app.js citent un prénom : gardés, choix d'Henri.
+- Réglages communs à toutes les zones (règle commune) : ici, la manœuvre. Valeurs par défaut (`DEFAULT_PARAMS`) = une vraie manœuvre, choisie par Henri : ne pas les changer sans son accord.
 - Étalonnage : prépo posée par vent nul → change le vent nul ; par vent > 0 → le vent nul reste, le vent max est recalculé.
 - Zones importées : elles prennent la manœuvre en place. Importer une manœuvre = remplacer la manœuvre, sans toucher aux zones.
 
 ## Pièges à ne pas réintroduire
 Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du dossier parent ; « règle commune » y renvoie, avec ici le seul détail propre à l'appli.
 - **Secteur, bissectrice et sa poignée, prépo, cible, repères : calques persistants** (règle commune du glissement) : `setLatLng(s)` et texte changé en place ; gardes `isDragging`, `axisMkDrag`.
-- **La mesure n'est jamais effacée par la pose d'un repère**, ni depuis ＋◆ ni depuis l'onglet Zones (corrigé en v1.24.2 : l'onglet appelait `stopMeasure()`).
+- **Mesure** (règle commune) : depuis ＋◆, toucher un point de la mesure y pose un repère, et la pose continue (`measMarker`).
 - **Bandeau jaune** (règle commune) : `bannerHeld` compte aussi l'étalonnage (`Calib.mode`) ; corrigé en v1.24.2.
 - **Rechargement après mise à jour** (règle commune) : `busyNow()`, `BUSY_WINS`, étalonnage compris (v1.24.3).
 - **Textes d'aide** : ne pas y écrire en dur les valeurs par défaut de la manœuvre.
