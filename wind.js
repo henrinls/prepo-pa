@@ -13,7 +13,7 @@
   const fmtWhen = w => { const d = new Date(w + ':00'); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}h`; };
   const n360 = h => ((h % 360) + 360) % 360;
   const fmt1 = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
-  const fmtInt = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const fmtInt = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
   const lsGet = k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };

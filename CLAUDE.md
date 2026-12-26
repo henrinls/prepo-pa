@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `profile` = manœuvre, `d0/s0/h0` et `d
 ## Publier une version (ce qui est propre à prepo-pa)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `pa-app-v…`) et tous les `?v=` (index.html, 20 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=1.24.3 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=1.24.4 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après, avec et sans cible, et en relevant les erreurs JS.
 
 ## Vocabulaire

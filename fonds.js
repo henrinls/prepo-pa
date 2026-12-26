@@ -159,10 +159,10 @@
     try { const bm = await createImageBitmap(file), k = Math.min(1, 2400 / Math.max(bm.width, bm.height));
       const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height);
       const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
-      cal = { blob, w: cv.width, h: cv.height, step: 1, pts: {}, editId: null, name: String(file.name || '').replace(/\.[a-z0-9]+$/i, ''), op: 0.6 }; startCal(); }
+      cal = { blob, zone: current.id, w: cv.width, h: cv.height, step: 1, pts: {}, editId: null, name: String(file.name || '').replace(/\.[a-z0-9]+$/i, ''), op: 0.6 }; startCal(); }
     catch (e) { toast('Image illisible'); } }
   async function recal(id) { const ph = photoById(id); if (!ph) return; const blob = await getBlob(ph.key).catch(() => null); if (!blob) return toast('Photo introuvable sur ce téléphone');
-    cal = { blob, w: ph.w, h: ph.h, step: 1, pts: {}, editId: id, name: ph.name, op: 0.6 }; startCal(); }
+    cal = { blob, zone: current.id, w: ph.w, h: ph.h, step: 1, pts: {}, editId: id, name: ph.name, op: 0.6 }; startCal(); }
   function startCal() { try { closeSheet(); } catch (e) {} try { stopMeasure(); } catch (e) {} chkBar.classList.add('hidden'); showCalImg(); }
   let calUrl = null;
   function showCalImg() { const n = cal.step === 1 ? 1 : 2;
@@ -174,7 +174,15 @@
   function calZoom(f) { const im = q('calImg'), z = Math.max(1, Math.min(8, (+im.dataset.z || 1) * f)); im.dataset.z = z; im.style.width = (z * 100) + '%'; setTimeout(drawCalMarks, 30); }
   function onImgTap(e) { if (!cal || (cal.step !== 1 && cal.step !== 3)) return; const im = q('calImg'), r = im.getBoundingClientRect();
     const n = cal.step === 1 ? 1 : 2; cal.pts['i' + n] = { u: (e.clientX - r.left) / r.width * cal.w, v: (e.clientY - r.top) / r.height * cal.h }; drawCalMarks();
-    setTimeout(() => { q('calBox').classList.add('hidden'); cal.step++; setBanner(`Touche maintenant le point ${n} sur la carte (le même endroit que sur la photo).`); }, 250); }
+    setTimeout(() => { q('calBox').classList.add('hidden'); cal.step++; calBanner(); }, 250); }
+  /* 26/12/2026 : consigne du point à toucher sur la carte, avec sa propre croix : elle annule le calage (celle de l'appli fermait seulement le texte,
+     ou n'existait pas, et le calage prenait quand même l'appui suivant) */
+  function calBanner() { setBanner(`Touche maintenant le point ${cal.step === 2 ? 1 : 2} sur la carte (le même endroit que sur la photo).`);
+    const b = q('banner'), c = document.createElement('button'); b.querySelectorAll('.bcancel').forEach(x => x.remove());
+    c.className = 'bcancel'; c.textContent = '✕'; c.title = 'Annuler le calage'; c.onclick = e => { e.stopPropagation(); endCal('Calage annulé'); }; b.classList.add('hasx'); b.append(c); }
+  /* à chaque dessin : autre zone ouverte = calage annulé (la photo irait dans la mauvaise zone) ; consigne effacée par ↶ ou ↷ = remise */
+  function calGuard() { if (!cal) return; if (cal.zone !== current.id) return endCal('Calage annulé');
+    if ((cal.step === 2 || cal.step === 4) && q('banner').classList.contains('hidden')) calBanner(); }
   function onMapClick(e) { if (!cal || (cal.step !== 2 && cal.step !== 4)) return false;
     const n = cal.step === 2 ? 1 : 2; cal.pts['m' + n] = { lat: e.latlng.lat, lng: e.latlng.lng }; setBanner(null);
     if (cal.step === 2) { cal.step = 3; showCalImg(); return true; }
@@ -185,7 +193,7 @@
     try { map.fitBounds(L.latLngBounds(corners(cal.ph).map(ll => [ll.lat, ll.lng])), { paddingTopLeft: [70, 120], paddingBottomRight: [20, chkBar.offsetHeight + 30] }); } catch (err) {}
     return true; }
   function endCal(msg) { q('calBox').classList.add('hidden'); try { setBanner(null); } catch (e) {} chkBar.classList.add('hidden');
-    if (calUrl) { URL.revokeObjectURL(calUrl); calUrl = null; } if (msg && cal) toast(msg); cal = null; q('calImg').dataset.z = 1; q('calImg').style.width = '100%'; applyBg(); }
+    if (calUrl) { URL.revokeObjectURL(calUrl); calUrl = null; } if (msg && cal) toast(msg); cal = null; q('calImg').dataset.z = 1; q('calImg').style.width = '100%'; applyBg(); try { redraw(); } catch (e) {} }
   /* barre de vérification : la photo posée en transparence sur la carte choisie dessous */
   const chkBar = document.createElement('div'); chkBar.id = 'calChk'; chkBar.className = 'hidden';
   chkBar.innerHTML = '<b>Vérifie le calage</b><small>La photo est posée sur la carte, en transparence : les détails doivent se superposer.</small>'
@@ -301,7 +309,7 @@
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', wire) : wire();
 
   /* Photo : nom gardé pour les applis (app.js l'appelle au clic sur la carte, à chaque dessin, au changement de zone) */
-  root.Photo = { sync: () => applyBg(), onMapClick, drawPdf: (g, toC, id) => drawPhotoPdf(g, toC, id), clearAll, remove: zid => { try { const z = (typeof zones !== 'undefined' ? zones : []).find(x => x.id === zid) || (current.id === zid ? current : null); return dropZone(z || { id: zid }); } catch (e) {} }, hide() {} };
+  root.Photo = { sync: () => { calGuard(); applyBg(); }, onMapClick, drawPdf: (g, toC, id) => drawPhotoPdf(g, toC, id), clearAll, remove: zid => { try { const z = (typeof zones !== 'undefined' ? zones : []).find(x => x.id === zid) || (current.id === zid ? current : null); return dropZone(z || { id: zid }); } catch (e) {} }, hide() {} };
   Object.assign(root, { BASEMAPS, inFrance, topoKey, netSrc, isNetSrc, tileUrlOf: tileUrl, applyBg, bgPick, bgSources, bgLabel, bgCredit, bgUnderKey, bgState, bgChoose, bgRole, bgPanes, BGL, placeBottomBoxes });
   root.Fonds = { paintPdf, offlineSrc, dropZone, photos, credit: bgCredit, apply: applyBg, BASEMAPS };
 })(window);
