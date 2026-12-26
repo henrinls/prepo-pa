@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `profile` = manœuvre, `d0/s0/h0` et `d
 ## Publier une version (ce qui est propre à prepo-pa)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `pa-app-v…`) et tous les `?v=` (index.html, 20 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=1.24.2 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=1.24.3 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après, avec et sans cible, et en relevant les erreurs JS.
 
 ## Vocabulaire
@@ -52,6 +52,7 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - **Secteur, bissectrice et sa poignée, prépo, cible, repères : calques persistants** (règle commune du glissement) : `setLatLng(s)` et texte changé en place ; gardes `isDragging`, `axisMkDrag`.
 - **La mesure n'est jamais effacée par la pose d'un repère**, ni depuis ＋◆ ni depuis l'onglet Zones (corrigé en v1.24.2 : l'onglet appelait `stopMeasure()`).
 - **Bandeau jaune** (règle commune) : `bannerHeld` compte aussi l'étalonnage (`Calib.mode`) ; corrigé en v1.24.2.
+- **Rechargement après mise à jour** (règle commune) : `busyNow()`, `BUSY_WINS`, étalonnage compris (v1.24.3).
 - **Textes d'aide** : ne pas y écrire en dur les valeurs par défaut de la manœuvre.
 - Nouveau réglage de manœuvre : `DEFAULT_PARAMS`, `PROFILE_KEYS` et champ `p_…` d'index.html ; sinon il n'est ni commun aux zones ni exporté.
 - Boutons d'affichage de la colonne : masqués, mais « cliqués » par showmenu.js, qui lit leur classe `on` ; ne pas les supprimer.

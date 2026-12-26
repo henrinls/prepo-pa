@@ -49,7 +49,7 @@
   async function clearAll() { await DB.close(); try { indexedDB.deleteDatabase(APP_ID + '-files'); } catch (e) {} }
 
   // ---------- import ----------
-  const fmt1 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR'), fInt = v => Math.round(v).toLocaleString('fr-FR');
+  const fmt1 = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR'), fInt = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); /* U+00A0 : l'espace fine de toLocaleString ne fait que 3 px sur iPhone */
   const km = v => (v >= 20 ? String(Math.round(v)) : fmt1(v)), ext = B => { const mid = (B.s + B.n) / 2; return `${km((B.e - B.w) * 111.32 * Math.cos(mid * Math.PI / 180))} × ${km((B.n - B.s) * 110.95)} km`; };
   const mo = n => (n >= 1073741824 ? fmt1(n / 1073741824) + ' Go' : n >= 1048576 ? Math.round(n / 1048576) + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' ko');
   const resTxt = r => (r >= 100 ? Math.round(r) : fmt1(r)) + ' m';
