@@ -27,13 +27,13 @@ Dans le code : `current` = zone ouverte, `profile` = manœuvre, `d0/s0/h0` et `d
 ## Publier une version (ce qui est propre à prepo-pa)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `pa-app-v…`) et tous les `?v=` (index.html, 20 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=1.24.4 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=1.24.5 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après, avec et sans cible, et en relevant les erreurs JS.
 
 ## Vocabulaire
 - **Prépo** = prépositionnement. **Approche** = de la prépo à l'entrée du secteur. **Finale** = de l'entrée du secteur à la cible.
 - « Cercle » (des 20 m, des 100 m), jamais « rond ». Exception voulue par Henri : « le rond orange », la poignée du vent de l'étalonnage (calib.js) ; ne pas le changer.
-- Caps (règle commune) : `hdg`, `magOf` ; un point cardinal affiché se calcule aussi sur le cap magnétique.
+- Caps et points cardinaux (règle commune) : `hdg`, `magOf`, `repCardOf`, `repLabels`.
 - Prépo « à droite / à gauche » : face à la cible, face au vent. Profondeur négative = de l'autre côté de la cible.
 - Onglets **Manœuvre** et **Zones**. Chemin jaune = prépos de 0 au vent max.
 

@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.24.4';
+const VERSION = '1.24.5';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -462,10 +462,11 @@ function repLabels() {
     const g = groups[d];
     if (g.length === 1) { out[g[0].id] = `${d} m`; return; }
     const c = g.reduce((a, r) => ({ lat: a.lat + r.lat / g.length, lng: a.lng + r.lng / g.length }), { lat: 0, lng: 0 });
-    const v = g.map(r => Geo.toLocal(c, r)), sx = Math.max(...v.map(q => q.x)) - Math.min(...v.map(q => q.x)), sy = Math.max(...v.map(q => q.y)) - Math.min(...v.map(q => q.y));
+    const dm = declHere() * Math.PI / 180, cd = Math.cos(dm), sd = Math.sin(dm); /* v1.24.5 : axes du nord magnétique, deux repères compris (avant : nord vrai pour deux) */
+    const v = g.map(r => { const q = Geo.toLocal(c, r); return { x: q.x * cd - q.y * sd, y: q.x * sd + q.y * cd }; }), sx = Math.max(...v.map(q => q.x)) - Math.min(...v.map(q => q.x)), sy = Math.max(...v.map(q => q.y)) - Math.min(...v.map(q => q.y));
     let tags;
     if (g.length === 2) tags = sx > sy ? v.map(q => (q.x > 0 ? 'E' : 'O')) : v.map(q => (q.y > 0 ? 'N' : 'S'));
-    else tags = v.map(q => CARD8[Math.round(((Math.atan2(q.x, q.y) * 180 / Math.PI + 360 - declHere()) % 360) / 45) % 8]);
+    else tags = v.map(q => CARD8[Math.round(((Math.atan2(q.x, q.y) * 180 / Math.PI + 360) % 360) / 45) % 8]);
     const seen = {}; tags = tags.map(t => { seen[t] = (seen[t] || 0) + 1; return t; });
     const cnt = {}; g.forEach((r, i) => { const t = tags[i]; cnt[t] = (cnt[t] || 0) + 1; out[r.id] = `${d} m ${t}${seen[t] > 1 ? ' ' + cnt[t] : ''}`; });
   });
@@ -1195,8 +1196,7 @@ function locate(center) {
 }
 $('btnLocate').addEventListener('click', () => locate(true));
 
-// Boussole : nord en haut. Bouton « Axe » : branche d'approche vers le haut (sens de vol vers le setup) ;
-// si les deux branches ont des caps différents, chaque appui passe à l'autre.
+// Boussole : nord en haut. Bouton « Axe » : axe de finale vers le haut.
 // leaflet-rotate : setBearing(b) tourne la carte de +b, donc le cap h est en haut avec b = -h.
 const normB = x => ((x % 360) + 360) % 360, diffB = (x, y) => Math.abs(((x - y + 540) % 360) - 180);
 function setMapBearing(b, msg) { map.setBearing(b); current.bearing = b; syncCompass(); persist(); if (msg) toast(msg); }
@@ -1294,9 +1294,6 @@ function loadJsPdf() {
 }
 function dateStamp() { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; }
 function safeName(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'zone'; }
-
-// Cap (°) placé en haut de la page : le sens de vol sur la branche d'approche, vers le setup
-// (on « monte » vers le setup puis l'axe de poser). 1re configuration affichée.
 
 // Le haut de la page = l'axe de finale (sens de vol face au vent, vers la cible)
 function pdfUpBearing() { return finalHeading(); }
