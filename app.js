@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.24.5';
+const VERSION = '1.24.6';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -603,7 +603,8 @@ function freeRect() {
 function freeRects() {
   const A = freeRect(), m = 4;
   let rb = Infinity; A.tops.forEach(q => { if (q.left > A.l && q.top < A.t) rb = Math.min(rb, q.left - m); });
-  const B = { l: A.l, t: m, r: Math.min(A.r, rb), b: A.b };
+  let tb = m; A.tops.forEach(q => { if (q.left <= A.l && q.right > A.l) tb = Math.max(tb, q.bottom + m); }); // v1.24.6 : boutons du haut à gauche qui dépassent de la colonne (repris de vecteur-largage v0.32.1)
+  const B = { l: A.l, t: tb, r: Math.min(A.r, rb), b: A.b };
   return B.r - B.l >= 120 && B.t < A.t ? [A, B] : [A];
 }
 // Étiquettes (degrés, chiffres, hauteurs…) : leur débord en pixels au-delà de la figure est réservé en plus,

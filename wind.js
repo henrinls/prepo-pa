@@ -1,7 +1,7 @@
 'use strict';
 // Vents en ligne, commun à Setup PSV et prepo-PA (fichier identique dans les deux dépôts ; même source et même tableau que l'appli largage).
 // Open-Meteo, gratuit, sans compte : Météo-France (AROME puis ARPEGE) jusqu'à J+3, puis ECMWF (mondial) ; prévisions gardées sur le téléphone.
-// Toutes les directions sont gardées en vrai ; l'affichage est en magnétique (opts.decl()).
+// Toutes les directions sont gardées en vrai ; l'affichage est en magnétique (declShow : point choisi, sinon opts.decl()).
 (function (root) {
   const PLEV = [1000, 950, 925, 900, 850, 800, 750, 700, 650, 600, 550, 500, 450, 400, 350, 300, 275, 250];
   const HLEV_MF = [10, 20, 50, 100, 150, 200], HLEV_EC = [10, 100];
@@ -84,7 +84,9 @@
     const showZ = () => pick ? { id: '__pick', lat: pick.lat, lng: pick.lng } : opts.where();
     const key = (zid, date) => `${opts.app}.wx.${zid || 'tmp'}.${date}`;
     const cached = (zid, date) => { const k = key(zid, date); return mem[k] || (mem[k] = lsGet(k)); };
-    const hdgN = d => String(Math.round(n360(d - (opts.decl ? opts.decl() : 0))) % 360).padStart(3, '0') + '°';
+    /* 27/12/2026 : point choisi sur la carte → déclinaison de ce point (avant : celle de la zone, fausse si le point est loin) */
+    const declShow = () => { if (pick) try { const d = magDeclination(pick.lat, pick.lng, new Date()); if (isFinite(d)) return d; } catch (e) {} return opts.decl ? opts.decl() : 0; };
+    const hdgN = d => String(Math.round(n360(d - declShow())) % 360).padStart(3, '0') + '°';
     async function fetchDay(z, date) {
       const src = source(date), ec = source('9999-12-31'), tries = [[src, false], [src, true]].concat(src.kind === 'mf' ? [[ec, false]] : []);
       let r = null, js = null, used = src;
