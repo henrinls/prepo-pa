@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.27.1';
+const VERSION = '1.28.0';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -825,7 +825,7 @@ function measPtNear(ll) { // point de mesure à moins de 22 px de l'endroit touc
   ['a', 'b'].forEach(k => { if (!meas[k]) return; const d = P.distanceTo(map.latLngToContainerPoint(LL(meas[k]))); if (d < bd) { bd = d; best = { lat: meas[k].lat, lng: meas[k].lng }; } });
   return best;
 }
-function placeBanner() { measPause(); setBanner(!placing ? null : placing === 'T' ? 'Touche la carte pour placer la cible.' : repAddOpen ? (repCard ? `Points cardinaux : touche tes repères sur la carte (N, S, E ou O selon leur direction depuis la cible). ${cardMissing().length ? 'Manquent : ' + cardMissing().join(', ') : 'Les 4 sont déjà posés'}. ＋◆ pour finir.` : (meas.a ? 'Repères : touche la carte ou un point de la mesure, autant que tu veux.' : 'Repères : touche la carte, autant que tu veux.') + ' ＋◆ pour finir.') : 'Touche la carte pour placer le repère.', true);
+function placeBanner() { measPause(); if (typeof Undo !== 'undefined') Undo.later(); /* ouvrir, avancer ou fermer une pose est une action (undoMode) */ setBanner(!placing ? null : placing === 'T' ? 'Touche la carte pour placer la cible.' : repAddOpen ? (repCard ? `Points cardinaux : touche tes repères sur la carte (N, S, E ou O selon leur direction depuis la cible). ${cardMissing().length ? 'Manquent : ' + cardMissing().join(', ') : 'Les 4 sont déjà posés'}. ＋◆ pour finir.` : (meas.a ? 'Repères : touche la carte ou un point de la mesure, autant que tu veux.' : 'Repères : touche la carte, autant que tu veux.') + ' ＋◆ pour finir.') : 'Touche la carte pour placer le repère.', true);
   if (placing === 'T') bannerBtns([{ t: '📡 Ma position', fn: () => gpsHere($('btnGpsT'), p => { placing = null; syncPlaceBtn(); placeBanner(); map.setView(LL(p), Math.max(map.getZoom(), 17)); setTarget(p); }) }]); }
 /* v1.17.0 (26 nov. 2026, Henri) : boutons dans le bandeau jaune (comme le pas à pas d'ISV) ; « ✓ … » en vert */
 function bannerBtns(btns) {
@@ -877,21 +877,27 @@ function measPause(hold) {
 function stopMeasure() {
   Object.assign(meas, { active: false, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null });
   map.getContainer().classList.remove('measuring');
-  measLayer.clearLayers(); measBox(null); $('qMeasure').classList.remove('on');
+  measLayer.clearLayers(); measBox(null); $('qMeasure').classList.remove('on'); if (typeof Undo !== 'undefined') Undo.later();
   if (measSusp) { placing = measSusp; measSusp = null; placeBanner(); syncPlaceBtn(); redraw(); toast('Retour au placement en cours'); }
+}
+/* ↶ ↷ remettent la mesure telle qu'elle était (undoMode) */
+function measRestore(ms) {
+  Object.assign(meas, { active: !!ms, a: null, b: null, ma: null, mb: null, line: null, halo: null, lbl: null }); measLayer.clearLayers(); measBox(null);
+  $('qMeasure').classList.toggle('on', !!ms); map.getContainer().classList.toggle('measuring', !!ms); if (!ms) return;
+  if (ms.a) { meas.a = ms.a; meas.ma = measMarker('a'); } if (ms.b) { meas.b = ms.b; meas.mb = measMarker('b'); updateMeasure(); }
 }
 $('qMeasure').addEventListener('click', () => {
   if (meas.active) { stopMeasure(); return; }
   if (placing) { measSusp = placing; placing = null; placeBanner(); syncPlaceBtn(); redraw(); } /* 22 nov. 2026 (Henri) : mesure possible pendant un placement, il reprend en quittant la mesure */
   meas.active = true; $('qMeasure').classList.add('on'); map.getContainer().classList.add('measuring');
-  measBox('Mesure : touche le <b>1er point</b>');
+  measBox('Mesure : touche le <b>1er point</b>'); Undo.later();
 });
 // Points de mesure déplaçables (comme les portes) : la mesure se met à jour pendant le glissement
 const measIcon = L.divIcon({ className: 'measpt', iconSize: [34, 34], iconAnchor: [17, 17], html: '<span></span>' });
 function measMarker(key) {
   const m = L.marker(LL(meas[key]), { draggable: false, icon: measIcon, zIndexOffset: 900 }).addTo(measLayer);
   m.on('click', ev => { if (placing !== 'R') { if (placing || bannerHeld()) { L.DomEvent.stopPropagation(ev); map.fire('click', { latlng: L.latLng(meas[key].lat, meas[key].lng) }); } return; } L.DomEvent.stopPropagation(ev); const p = { lat: meas[key].lat, lng: meas[key].lng }, cont = repAddOpen, card = cont && repCard; if (!cont) endRepAdd(); addRepere(p, card); if (cont) repKeepGoing(card); }); // ＋◆ puis appui sur un point de la mesure
-  longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } });
+  longPressDrag(m, ll => { meas[key] = ll; updateMeasure(); }, () => { const q = snapMeasure(meas[key]); if (q !== meas[key]) { meas[key] = q; m.setLatLng([q.lat, q.lng]); updateMeasure(); } Undo.later(); });
   return m;
 }
 function updateMeasure() {
@@ -922,7 +928,7 @@ function snapMeasure(p) {
   return best;
 }
 function measureClick(p) {
-  p = snapMeasure(p);
+  p = snapMeasure(p); Undo.later();
   if (!meas.a) { meas.a = p; meas.ma = measMarker('a'); measBox('Mesure : touche le <b>2e point</b>'); return; }
   if (!meas.b) { meas.b = p; meas.mb = measMarker('b'); updateMeasure(); }
   // une fois les deux points posés, on les déplace au doigt ; un appui sur la carte ne fait rien
@@ -1065,6 +1071,7 @@ function renderZones() {
     li.querySelector('.zn').append(off);
     const ren = document.createElement('button'); ren.textContent = '✎'; ren.onclick = async () => {
       const n = await ask('Nouveau nom :', z.name); if (!n) return;
+      if (current.id !== z.id) { const old = z.name, put = v => { const q = zones.find(x => x.id === z.id); if (!q) return; q.name = v; store.set('pa.zones', zones); renderZones(); }; put(n); Undo.step(() => put(old), () => put(n)); return; } /* zone non ouverte : ↶ la renomme aussi */
       z.name = n; if (current.id === z.id) current.name = n; store.set('pa.zones', zones); persist(); fillInputs(); renderZones();
     };
     const del = document.createElement('button'); del.textContent = '🗑'; del.onclick = async () => {
@@ -1126,7 +1133,7 @@ async function askZoneName(msg) {
   if (current.id) return true;
   const n = await ask(msg || 'Nom de la zone (ex. Bouloc) ? Elle s\'enregistre ensuite toute seule.', current.name && current.name !== 'Nouvelle zone' ? current.name : '');
   if (!n || !String(n).trim()) return false;
-  current.name = String(n).trim(); current.id = 'z' + Date.now(); current.updated = Date.now();
+  current.name = String(n).trim(); current.id = 'z' + Date.now(); current.updated = Date.now(); Undo.rekey();
   zones.push(clone(current)); store.set('pa.zones', zones); persist(); fillInputs(); renderZones();
   toast(`Zone « ${current.name} » enregistrée`); return true;
 }
@@ -1632,11 +1639,17 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 /* 26 nov. 2026 (Henri, toutes les applis carte) : boutons ↶ ↷ à côté de « Manœuvre » qui annule la dernière action (undo.js) */
 $('btnUndo').innerHTML = Undo.ICON; $('btnRedo').innerHTML = Undo.ICON_REDO; /* et ↷ juste à côté pour rétablir l'action annulée */
-Undo.init({ toast, ignore: [], state: () => ({ key: current.id || '', obj: current }),
-  restore: o => {
-    current = upgrade(Object.assign(o, { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() }));
+/* 27/12/2026 (règle d'Henri) : ↶ annule la toute dernière petite action, y compris dans un travail en cours : pose ouverte, repères posés à la suite, points de la mesure.
+   undoMode en donne l'état ; une pose mise de côté par 📏 compte comme ouverte. */
+function undoMode() { const pl = placing || measSusp || null, ms = meas.active ? { a: meas.a, b: meas.b } : null; return pl || ms ? { pl, ms, su: !placing && !!measSusp, add: repAddOpen, card: repCard && repAddOpen } : null; }
+function undoModeSet(m) { measRestore(m && m.ms); const p = (m && m.pl) || null, su = !!(m && m.su); placing = su ? null : p; measSusp = su ? p : null; repMenu = false; repAddOpen = !!(m && m.add); repCard = !!(m && m.card); syncPlaceBtn(); }
+Undo.init({ toast, mode: undoMode, hold: () => ['dialog', 'nzDlg', 'calChoose'].some(id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); }), ignore: ['offline'], state: () => ({ key: current.id || '', obj: current }),
+  restore: (o, m) => {
+    if (current.id && !o.id) Object.assign(o, { id: current.id, name: current.name }); /* photo d'avant le premier enregistrement de la zone */
+    const off = current.offline;
+    current = upgrade(Object.assign(o, { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() })); if (off === undefined) delete current.offline; else current.offline = off;
     if (current.params) { PROFILE_KEYS.forEach(k => { if (k in current.params) profile[k] = current.params[k]; }); store.set('pa.profile', profile); zones.forEach(applyProfile); }
-    resetMarkers(); placing = null; setBanner(null); measPause(); fillInputs(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
+    resetMarkers(); undoModeSet(m); setBanner(null); placeBanner(); fillInputs(); if (window.BGF) BGF.render(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
   } });
 
 /* ---------- v1.16.0 (Henri) : étalonner la manœuvre sur la carte (calib.js, commun avec Setup PSV) ----------

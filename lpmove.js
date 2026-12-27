@@ -27,9 +27,11 @@ const LPMove = (() => {
     menu.style.left = Math.max(8, Math.min(W - w - 8, x - w / 2)) + 'px'; menu.style.top = Math.max(8, Math.min(H - h - 8, y - h - 24)) + 'px';
     setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   }
-  function cancel() { pending = null; document.body.classList.remove('lpPick'); if (bar) { bar.remove(); bar = null; } }
+  /* 27/12/2026 : ↶ pendant l'attente arrête l'attente, et rien d'autre (undo.js) */
+  const wait = { undo: () => cancel(), redo: () => {}, size: () => 1, redoSize: () => 0 };
+  function cancel() { pending = null; if (typeof Undo !== 'undefined') Undo.release(wait); document.body.classList.remove('lpPick'); if (bar) { bar.remove(); bar = null; } }
   function pick(text, fn) {
-    cancel(); pending = fn;
+    cancel(); pending = fn; if (typeof Undo !== 'undefined') Undo.scope(wait);
     bar = document.createElement('div'); bar.id = 'lpBar'; bar.innerHTML = `<span></span><button title="Annuler">✕</button>`;
     bar.querySelector('span').textContent = text || 'Touche la carte à l\'endroit voulu';
     bar.querySelector('button').addEventListener('click', e => { e.stopPropagation(); cancel(); });

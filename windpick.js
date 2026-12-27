@@ -15,12 +15,15 @@
     } else if (mk && o.map.hasLayer(mk)) o.map.removeLayer(mk);
   }
   function sync() { if ($('t_unpick')) $('t_unpick').classList.toggle('hidden', !pt); marker(); }
-  function stop() { active = false; $('banner').classList.add('hidden'); if (o.restoreBanner) o.restoreBanner(); }
+  /* 27/12/2026 : ↶ pendant le choix du point = la croix du bandeau (undo.js) ; avant, la consigne disparaissait et le choix restait actif */
+  function giveUp() { stop(); o.open(); sync(); }
+  const wait = { undo: giveUp, redo: () => {}, size: () => 1, redoSize: () => 0 };
+  function stop() { active = false; if (typeof Undo !== 'undefined') Undo.release(wait); $('banner').classList.add('hidden'); if (o.restoreBanner) o.restoreBanner(); }
   function start() {
-    o.close(); marker(); active = true;
+    o.close(); marker(); active = true; if (typeof Undo !== 'undefined') Undo.scope(wait);
     const b = $('banner'); b.textContent = 'Touche la carte à l\'endroit où tu veux les vents.'; b.classList.remove('hidden');
     const c = document.createElement('button'); c.className = 'bcancel'; c.textContent = '✕'; c.title = 'Annuler'; /* 22 nov. 2026 (Henri) : croix en haut à droite */
-    c.onclick = e => { e.stopPropagation(); stop(); o.open(); sync(); };
+    c.onclick = e => { e.stopPropagation(); giveUp(); };
     b.classList.add('hasx'); b.append(c);
   }
   function set(p) { pt = p; o.onPick(p); sync(); }

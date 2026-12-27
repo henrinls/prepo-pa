@@ -45,6 +45,12 @@
         try { const bm = await createImageBitmap(new Blob([buf])); g.drawImage(bm, x * sz, y * sz, sz + 0.5 * fl, sz + 0.5 * fl); if (bm.close) bm.close(); } catch (e) {} } } }
   async function dropData(f) { try { await DB.delPrefix('tiles', f.id + '/'); await DB.del('data', 'prog:' + f.id); } catch (e) {} }
   const usedElse = (id, z) => { try { return (typeof zones !== 'undefined' ? zones : []).some(o => o.id !== z.id && Array.isArray(o.files) && o.files.some(f => f.id === id)); } catch (e) { return false; } };
+  /* 27/12/2026 : fonds retirés ou importés, revus à l'ouverture suivante de l'appli (↶ ne peut plus les rappeler) : images effacées si aucune zone ne s'en sert */
+  const BIN = () => APP_ID + '.filesBin', binGet = () => { try { const v = JSON.parse(localStorage.getItem(BIN())); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  function binAdd(id) { try { localStorage.setItem(BIN(), JSON.stringify(binGet().filter(x => x !== id).concat(id))); } catch (e) {} }
+  async function binPurge() { const L0 = binGet(); if (!L0.length) return; try { const used = new Set(); zones.concat([current]).forEach(z => (z.files || []).forEach(f => used.add(f.id)));
+      for (const id of L0) if (!used.has(id)) await dropData({ id }); localStorage.setItem(BIN(), JSON.stringify(binGet().filter(x => !L0.includes(x)))); } catch (e) { console.error(e); } }
+  document.addEventListener('DOMContentLoaded', binPurge);
   async function dropZone(z) { for (const f of (z && Array.isArray(z.files) ? z.files : [])) if (!usedElse(f.id, z)) await dropData(f); }
   async function clearAll() { await DB.close(); try { indexedDB.deleteDatabase(APP_ID + '-files'); } catch (e) {} }
 
@@ -94,7 +100,7 @@
       await sink.flush(); const zs = Object.keys(R).map(Number).sort((a, b) => a - b); if (!n || !zs.length) throw new Error('aucune image dans ce fichier');
       if (first === 0x1f || first === 0x78 || first === 0x1a) throw new Error('tuiles vectorielles : seules les images (JPEG, PNG) sont lues');
       const zx = zs[zs.length - 1], r = R[zx]; m.zMin = zs[0]; m.zMax = zx; m.n = n; m.bounds = { w: Tiler.tileLng(r.x0, zx), e: Tiler.tileLng(r.x1 + 1, zx), n: Tiler.tileLat(r.y0, zx), s: Tiler.tileLat(r.y1 + 1, zx) }; m.res = Math.round(156543.03392 * Math.cos((m.bounds.s + m.bounds.n) / 2 * Math.PI / 180) / 2 ** zx * 100) / 100; m.state = 'ok';
-      files().push(m); rep.push({ name: f.name, ok: true, m }); }
+      binAdd(m.id); files().push(m); rep.push({ name: f.name, ok: true, m }); }
     catch (e) { console.error(e); if (m) await dropData(m); rep.push({ name: f.name, ok: false, txt: 'MBTiles : ' + (e.message || 'fichier illisible') }); } }
   const codec = (() => { let cv = null, cx = null; const get = () => { if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = 256; cx = cv.getContext('2d', { willReadFrequently: true }); } return cx; };
     return { async encode(px, full) { const c = get(); c.putImageData(new ImageData(px, 256, 256), 0, 0); const b = await new Promise(r => cv.toBlob(r, full ? 'image/jpeg' : 'image/png', TILEQ / 100)); return b.arrayBuffer(); },
@@ -108,7 +114,7 @@
     try { const r = await Tiler.run(f, I, sinkFor(m.id), codec, { plan: pl, stop: () => stopFlag,
         onProg: (d, t) => { const e = (Date.now() - t0) / 1000, left = d > 50 ? e * (t - d) / Math.max(1, d) : null; prog(d / t, `${f.name} · ${Math.round(100 * d / t)} %${left != null && left > 20 ? ` · encore ${left > 90 ? Math.round(left / 60) + ' min' : Math.round(left) + ' s'}` : ''} · garde l'appli ouverte`); } });
       if (r.stopped) { await dropData(m); rep.push({ name: f.name, ok: false, txt: 'découpage interrompu : rien n\'est gardé, recharge le fichier pour recommencer' }); return; }
-      m.state = 'ok'; try { m.n = await DB.count('tiles', m.id + '/'); } catch (e) { m.n = r.made; } files().push(m); rep.push({ name: f.name, ok: true, m }); }
+      m.state = 'ok'; try { m.n = await DB.count('tiles', m.id + '/'); } catch (e) { m.n = r.made; } binAdd(m.id); files().push(m); rep.push({ name: f.name, ok: true, m }); }
     catch (e) { console.error(e); await dropData(m); rep.push({ name: f.name, ok: false, txt: 'découpage arrêté : ' + (e && e.message || 'erreur') + (/quota|plein|space/i.test(String(e && e.message)) ? ' (plus de place sur le téléphone ?)' : '') }); } }
   async function importFiles(list) { if (busy) return; busy = true; stopFlag = false; const rep = [];
     /* tous les fichiers lus tout de suite, en même temps (sur iPhone, des fichiers choisis ensemble peuvent être retirés ensuite) */
@@ -126,7 +132,7 @@
     const ok = rep.filter(r => r.ok); if (ok.length) { const B = ok.map(r => r.m.bounds); try { map.fitBounds(L.latLngBounds([[Math.min(...B.map(b => b.s)), Math.min(...B.map(b => b.w))], [Math.max(...B.map(b => b.n)), Math.max(...B.map(b => b.e))]]), { padding: [30, 30] }); } catch (e) {} }
     await ask(rep.map(r => `${r.ok ? '✓' : '✗'} ${r.name} : ${r.ok ? descr(r.m) : r.txt}`).join('\n') || 'Aucun fichier'); }
   async function removeFile(id) { const f = files().find(x => x.id === id); if (!f) return; if (!(await ask(`Retirer le fond « ${f.name} » de cette zone ?`))) return;
-    current.files = files().filter(x => x.id !== id); persist(); if (!usedElse(id, current)) await dropData(f); try { applyBg(true); } catch (e) {} render(); try { redraw(); } catch (e) {} }
+    current.files = files().filter(x => x.id !== id); binAdd(id); /* images gardées jusqu'à la prochaine ouverture : ↶ peut le rappeler */ persist(); try { applyBg(true); } catch (e) {} render(); try { redraw(); } catch (e) {} }
   function render() { const ul = q('bgfList'); if (!ul) return; ul.innerHTML = '';
     files().filter(f => f.type === 'bg').forEach(f => { const li = document.createElement('li'), sp = document.createElement('span'); sp.textContent = f.name; const sm = document.createElement('small'); sm.textContent = f.bounds ? descr(f) : ''; sp.append(sm);
       const del = document.createElement('button'); del.textContent = '🗑'; del.title = 'Retirer'; del.setAttribute('aria-label', 'Retirer ' + f.name); del.addEventListener('click', () => removeFile(f.id)); li.append(sp, del); ul.append(li); }); }

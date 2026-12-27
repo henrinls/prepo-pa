@@ -23,6 +23,10 @@
 .calP span{display:block;width:16px;height:16px;margin:7px;border-radius:50%;border:2px solid #111;box-shadow:0 0 0 1.5px rgba(255,255,255,.8)}
 .calH span{display:block;width:22px;height:22px;border-radius:50%;background:#ff8c00;border:2px solid #fff;box-shadow:0 0 0 1.5px #000}
 #calChoose{position:fixed;inset:0;z-index:1700;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}#calChoose .box{background:#1c1c1c;border:1px solid #555;border-radius:12px;padding:14px;width:min(360px,calc(100vw - 32px));color:#fff}
+#calPanel .hl{display:none}
+/* téléphone couché (27/12/2026) : fenêtre à droite, sous les boutons ronds ; centrée, elle sortait par le haut et couvrait ↶ ↷ et le point de référence. Le bandeau passe dedans. */
+@media (orientation:landscape) and (max-height:500px){#calPanel{left:auto;right:calc(8px + env(safe-area-inset-right));transform:none;width:min(330px,44vw);max-height:calc(100vh - 92px - env(safe-area-inset-bottom));overflow-y:auto;padding-bottom:0}#calPanel .hl{display:block}
+#calPanel label{min-width:0;flex:1}#calPanel .st label{display:none}#calPanel .st button{flex:1}#calPanel .btns{position:sticky;bottom:0;background:#141414;padding:6px 0 10px}body.calPan #banner{display:none!important}}
 #calChoose .box p{margin:0 0 10px}#calChoose .box button{display:block;width:100%;height:44px;margin:6px 0}`;
     document.head.append(s);
   }
@@ -37,6 +41,20 @@
       document.body.append(d);
     });
   }
+  /* 27/12/2026 (règle d'Henri) : ↶ ↷ propres à l'étalonnage (Undo.scope) : chaque point posé ou déplacé, chaque réglage du vent, chaque champ rempli ; rien n'est
+     enregistré avant « Valider ». kept : champs de la fenêtre, gardés quand elle n'est pas là. */
+  let back = [], fwd = [], last = null, kept = {};
+  const fieldIds = () => (o.height ? ['c_h'] : []).concat((o.extra || []).map(f => 'c_x_' + f.id));
+  function snap() { fieldIds().forEach(id => { const e = $(id); if (e) kept[id] = e.value; }); return JSON.stringify({ m: mode, i: idx, a: addIdx, p: pts, w, h: hTouched, f: kept }); }
+  const tell = () => { if (typeof Undo !== 'undefined') { if (mode) Undo.scope(sco); else Undo.release(sco); Undo.sync(); } };
+  function rec() { if (!mode) return; const s = snap(); if (last === null) last = s; else if (s !== last) { back.push(last); fwd = []; last = s; } tell(); }
+  function back1(from, to) { if (!mode || !from.length) return; to.push(last); const t = JSON.parse(last = from.pop());
+    clearLayers(); idx = t.i; pts = t.p; w = t.w; hTouched = t.h; kept = t.f; addIdx = null; pts.forEach((p, i) => { if (p) addPoint(i, (o.steps && o.steps[i] && o.steps[i].color) || '#ff2020'); });
+    if (t.m === 'wind' || t.a != null) { wind(true); if (t.a != null) askAdd(t.a); }
+    else { const p = $('calPanel'); if (p) p.remove(); document.body.classList.remove('calPan'); o.map.off('zoomend rotate viewreset', drawAxis); mode = 'place'; const s = o.steps[idx]; banner(s.label, s.gps, s.skip); }
+    tell(); }
+  const sco = { undo: () => back1(back, fwd), redo: () => back1(fwd, back), size: () => back.length, redoSize: () => fwd.length };
+  function askAdd(i) { const s = o.steps[i]; addIdx = i; mode = 'place'; hide(true); banner(s.addLabel || s.label, s.gps); }
   let cur = null; /* consigne en cours (v3.31.5 / 1.16.4, Henri : le bandeau jaune reste affiché, même en déplaçant un point) */
   function refresh() { if (mode && cur) banner(cur.t, cur.gps, cur.skip); }
   /* v3.31.6 / 1.16.5 (Henri) : zoomer ou déplacer la carte redessine l'appli, qui masquait le bandeau → s'il est masqué pendant
@@ -70,10 +88,10 @@
   function hideBanner() { cur = null; const b = $('banner'); if (b) b.classList.add('hidden'); }
   function clearLayers() { mks.concat(axis, handle ? [handle] : []).forEach(l => { if (l && o && o.map.hasLayer(l)) o.map.removeLayer(l); }); mks = []; axis = []; handle = null; }
   function start(opts) {
-    css(); if (mode) end(); o = opts; idx = 0; pts = []; watch(); o.map.on('moveend zoomend', refresh);
+    css(); if (mode) end(); o = opts; idx = 0; pts = []; back = []; fwd = []; last = null; kept = {}; watch(); o.map.on('moveend zoomend', refresh);
     if (o.init && o.init.length) { /* v. 29/11 (Henri, PSV ✏️) : points déjà posés → directement la fenêtre du vent, points déplaçables */
-      pts = o.init.slice(); idx = pts.length; pts.forEach((p, i) => { if (p) addPoint(i, (o.steps && o.steps[i] && o.steps[i].color) || '#ff2020'); }); mode = 'place'; wind(); return; }
-    if (o.steps && o.steps.length) { mode = 'place'; banner(o.steps[0].label, o.steps[0].gps, o.steps[0].skip); } else wind();
+      pts = o.init.slice(); idx = pts.length; pts.forEach((p, i) => { if (p) addPoint(i, (o.steps && o.steps[i] && o.steps[i].color) || '#ff2020'); }); mode = 'place'; wind(); rec(); return; }
+    if (o.steps && o.steps.length) { mode = 'place'; banner(o.steps[0].label, o.steps[0].gps, o.steps[0].skip); } else wind(); rec();
   }
   /* À appeler au début du clic sur la carte de l'appli : true = le clic est pris par l'étalonnage */
   function onMapClick(e) {
@@ -85,18 +103,18 @@
   function placeAt(p) {
     if (addIdx != null) { /* v. 29/11 (Henri, PSV) : point manquant ajouté depuis la fenêtre du vent (ex. snap passé) */
       const i = addIdx; addIdx = null; pts[i] = p; if (p) addPoint(i, (o.steps[i] && o.steps[i].color) || '#ff2020');
-      mode = 'wind'; hide(false); const b = document.querySelector(`#calPanel [data-add="${i}"]`); if (b && p) b.remove(); banner(windMsg); drawAxis(); return;
+      mode = 'wind'; hide(false); const b = document.querySelector(`#calPanel [data-add="${i}"]`); if (b && p) b.remove(); banner(windMsg); drawAxis(); rec(); return;
     }
     const st = o.steps[idx];
     pts.push(p); if (p) addPoint(pts.length - 1, st.color);
     idx++;
-    if (idx < o.steps.length) banner(o.steps[idx].label, o.steps[idx].gps, o.steps[idx].skip); else wind();
+    if (idx < o.steps.length) banner(o.steps[idx].label, o.steps[idx].gps, o.steps[idx].skip); else wind(); rec();
   }
   /* v3.31.3 / 1.16.2 (Henri) : un point posé reste déplaçable (appui long puis glisser), même pendant l'étape suivante */
   function addPoint(i, color) {
     const p = pts[i], m = L.marker([p.lat, p.lng], { zIndexOffset: 1400, icon: L.divIcon({ className: 'calP', iconSize: [30, 30], iconAnchor: [15, 15], html: `<span style="background:${color || '#ff2020'}"></span>` }) }).addTo(o.map);
     mks.push(m);
-    const lp = root.longPressDrag; if (typeof lp === 'function') lp(m, ll => { pts[i] = { lat: ll.lat, lng: ll.lng }; m.setLatLng([ll.lat, ll.lng]); if (mode === 'wind') drawAxis(); }, () => { if (mode === 'wind') drawAxis(); setTimeout(refresh, 30); }, () => refresh());
+    const lp = root.longPressDrag; if (typeof lp === 'function') lp(m, ll => { pts[i] = { lat: ll.lat, lng: ll.lng }; m.setLatLng([ll.lat, ll.lng]); if (mode === 'wind') drawAxis(); }, () => { if (mode === 'wind') drawAxis(); rec(); setTimeout(refresh, 30); }, () => refresh());
   }
   function magOfTrue(t) { return Math.round(n360(t - (o.decl ? o.decl() : 0))); }
   function trueOfMag(m) { return n360(m + (o.decl ? o.decl() : 0)); }
@@ -116,7 +134,7 @@
     if (!handle) {
       handle = L.marker([P1.lat, P1.lng], { draggable: true, zIndexOffset: 1500, icon: L.divIcon({ className: 'calH', iconSize: [26, 26], iconAnchor: [13, 13], html: '<span></span>' }) }).addTo(map);
       handle.on('drag', () => { const A2 = o.anchor(pts), v = Geo.toLocal(A2, handle.getLatLng()); if (Math.hypot(v.x, v.y) < 1) return; w.dir = n360(Math.atan2(v.x, v.y) * 180 / Math.PI); syncPanel(); drawAxis(); });
-      handle.on('dragend', () => drawAxis());
+      handle.on('dragend', () => { drawAxis(); rec(); });
     } else if (!handle.dragging || !handle.dragging._draggable || !handle.dragging._draggable._moving) handle.setLatLng([P1.lat, P1.lng]);
   }
   function syncPanel() {
@@ -124,10 +142,10 @@
     if (o.height && !hTouched) { const h = $('c_h'); if (h && document.activeElement !== h) h.value = Math.round(o.height(w.spd)); }
   }
   const num = el => parseFloat(String(el.value).trim().replace(',', '.'));
-  function wind() {
-    mode = 'wind'; w = { dir: n360(+o.wind.dir || 0), spd: Math.max(0, +o.wind.spd || 0) }; hTouched = false;
+  function wind(keep) {
+    mode = 'wind'; if (!keep) w = { dir: n360(+o.wind.dir || 0), spd: Math.max(0, +o.wind.spd || 0) }; if (!keep) hTouched = false;
     windMsg = `Règle le vent${o.height ? ' et la hauteur' : ''}, puis Valider. Appui long sur un point posé pour le déplacer.`; banner(windMsg);
-    let p = $('calPanel'); if (p) p.remove();
+    let p = $('calPanel'); const mini = !!p && p.classList.contains('mini'); if (p) p.remove();
     p = document.createElement('div'); p.id = 'calPanel';
     p.innerHTML = `<div class="grip" title="Réduire / agrandir"><i></i></div><h4></h4>
       <div class="row"><label>Force du vent</label><input id="c_spd" inputmode="decimal"> <span>m/s</span></div>
@@ -136,15 +154,16 @@
       ${o.height ? `<div class="row"><label>${o.hLabel || 'Hauteur'}</label><input id="c_h" inputmode="decimal"> <span>m</span></div>` : ''}
       ${(o.extra || []).map(f => f.text ? `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" type="text" style="flex:1;width:auto;text-align:left;font-size:15px" placeholder="${f.placeholder || ''}" value="${String(f.value || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></div>` : `<div class="row"><label>${f.label}</label><input id="c_x_${f.id}" inputmode="decimal" value="${String(f.value).replace('.', ',')}"> <span>${f.unit || ''}</span></div>`).join('')}
       ${(o.steps || []).map((s, i) => (s.add && !pts[i]) ? `<div class="row"><button data-add="${i}" style="flex:1;height:40px">${s.add}</button></div>` : '').join('')}
-      <p class="hint">L'axe orange passe par ${o.anchorName || 'le point de référence'} : fais glisser le rond orange pour le tourner.</p>
+      <p class="hint">L'axe orange passe par ${o.anchorName || 'le point de référence'} : fais glisser le rond orange pour le tourner.<span class="hl"> Appui long sur un point posé pour le déplacer.</span></p>
       <div class="btns"><button id="c_no">Annuler</button><button id="c_ok" class="primary">Valider</button></div>`;
     p.querySelector('h4').textContent = o.title || 'Vent au moment du saut';
-    document.body.append(p);
+    document.body.append(p); document.body.classList.add('calPan'); if (mini) p.classList.add('mini'); if (keep) fieldIds().forEach(id => { if (id in kept) $(id).value = kept[id]; });
+    p.addEventListener('change', () => rec()); /* un champ rempli = une action */
     $('c_spd').value = String(Math.round(w.spd * 10) / 10).replace('.', ',');
     $('c_spd').addEventListener('input', e => { const v = num(e.target); if (!isNaN(v) && v >= 0) { w.spd = v; syncPanel(); } });
     $('c_dir').addEventListener('input', e => { const v = num(e.target); if (!isNaN(v)) { w.dir = trueOfMag(v); drawAxis(); } });
     $('c_dir').addEventListener('blur', syncPanel);
-    p.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { w.dir = trueOfMag(magOfTrue(w.dir) + +b.dataset.d); syncPanel(); drawAxis(); }));
+    p.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { w.dir = trueOfMag(magOfTrue(w.dir) + +b.dataset.d); syncPanel(); drawAxis(); rec(); }));
     if (o.height) $('c_h').addEventListener('input', () => { hTouched = true; });
     /* v3.31.4 / 1.16.3 (Henri) : la fenêtre se descend (glisser vers le bas ou toucher la barre) pour bien voir la carte, comme dans Plans :
        réduite, elle ne garde que l'axe du vent (champ et −5 −1 +1 +5) ; glisser vers le haut ou toucher la barre la rouvre */
@@ -152,7 +171,7 @@
     const setMini = on => p.classList.toggle('mini', on);
     grip.addEventListener('pointerdown', e => { y0 = e.clientY; try { grip.setPointerCapture(e.pointerId); } catch (er) {} });
     grip.addEventListener('pointerup', e => { if (y0 === null) return; const dy = e.clientY - y0; y0 = null; if (dy > 25) setMini(true); else if (dy < -25) setMini(false); else setMini(!p.classList.contains('mini')); });
-    p.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.add, s = o.steps[i]; addIdx = i; mode = 'place'; hide(true); banner(s.addLabel || s.label, s.gps); }));
+    p.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { askAdd(+b.dataset.add); rec(); }));
     $('c_no').onclick = cancel;
     $('c_ok').onclick = () => {
       const h = o.height ? num($('c_h')) : null;
@@ -163,23 +182,23 @@
       end(); if (o.onOk) o.onOk(r);
     };
     syncPanel(); drawAxis();
-    o.map.on('zoomend rotate viewreset', drawAxis);
+    o.map.off('zoomend rotate viewreset', drawAxis); o.map.on('zoomend rotate viewreset', drawAxis);
   }
   function end() {
     if (o) { o.map.off('zoomend rotate viewreset', drawAxis); o.map.off('moveend zoomend', refresh); }
-    const p = $('calPanel'); if (p) p.remove();
+    const p = $('calPanel'); if (p) p.remove(); document.body.classList.remove('calPan');
     hideBanner();
-    clearLayers(); const was = mode; mode = null; addIdx = null;
+    clearLayers(); const was = mode; mode = null; addIdx = null; tell();
     if (was && o && o.onEnd) o.onEnd();
   }
   function cancel() { end(); if (root.toast) try { root.toast('Étalonnage annulé'); } catch (e) {} }
   /* 26 nov. 2026 (Henri, vidéo) : le tableau des vents ouvert pendant l'étalonnage passait sous la fenêtre du vent (« Fermer » caché).
      hide(true) cache la fenêtre le temps du tableau (valeurs gardées), hide(false) la remet ; setWind = vent repris d'une ligne du tableau (dir vrai, m/s). */
-  function hide(on) { const p = $('calPanel'); if (p) p.classList.toggle('off', !!on); }
+  function hide(on) { const p = $('calPanel'); if (p) { p.classList.toggle('off', !!on); document.body.classList.toggle('calPan', !on); } }
   function setWind(x) {
     if (mode !== 'wind' || !x) return false;
     if (isFinite(x.dir)) w.dir = n360(+x.dir); if (isFinite(x.spd)) { w.spd = Math.max(0, Math.round(x.spd * 10) / 10); const s = $('c_spd'); if (s) s.value = String(w.spd).replace('.', ','); }
-    syncPanel(); drawAxis(); return true;
+    syncPanel(); drawAxis(); rec(); return true;
   }
   root.Calib = { start, onMapClick, choose, cancel, hide, setWind, isActive: () => !!mode, get mode() { return mode; } };
 })(typeof window !== 'undefined' ? window : globalThis);

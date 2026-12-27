@@ -75,6 +75,12 @@ body.calchk #banner{display:none} body.calon #stepBar,body.calon #stepInfo,body.
   const getBlob = k => ptx('readonly', s => s.get(k));
   const putBlob = (k, b) => ptx('readwrite', s => s.put(b, k));
   const delBlob = k => ptx('readwrite', s => s.delete(k));
+  /* 27/12/2026 : image d'une photo supprimée ou ajoutée, revue à l'ouverture suivante de l'appli (↶ ne peut plus la rappeler) : effacée si aucune zone ne s'en sert */
+  const BIN = () => APP_ID + '.photosBin', binGet = () => { try { const v = JSON.parse(localStorage.getItem(BIN())); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const binAdd = k => { try { localStorage.setItem(BIN(), JSON.stringify(binGet().filter(x => x !== k).concat(k))); } catch (e) {} };
+  async function binPurge() { const B = binGet(); if (!B.length) return; try { const used = new Set(); zones.concat([current]).forEach(z => { if (Array.isArray(z.photos)) z.photos.forEach(p => used.add(p.key)); else if (z.id) used.add(z.id); });
+      for (const k of B) if (!used.has(k)) await delBlob(k); localStorage.setItem(BIN(), JSON.stringify(binGet().filter(x => !B.includes(x)))); } catch (e) { console.error(e); } }
+  document.addEventListener('DOMContentLoaded', binPurge);
   const ready = ph => ph && ph.ll1 && ph.ll2 && ph.w;
   /* current.photos = [{ id, key (image dans IndexedDB), name, w, h, u1, v1, ll1, u2, v2, ll2, ver }] ; une zone d'avant : son unique
      « carte géoréférencée » (current.photo, image rangée sous l'identifiant de la zone) devient la photo « Photo calée » */
@@ -359,13 +365,12 @@ body.calchk #banner{display:none} body.calon #stepBar,body.calon #stepInfo,body.
     const nm = await ask('Nom de cette photo ? Elle apparaîtra sous ce nom dans la liste des fonds de carte.', c.name || 'Photo'); if (nm == null) return; const name = String(nm).trim() || 'Photo';
     let id = c.editId;
     if (id) { const ph = photoById(id); if (ph) Object.assign(ph, c.ph, { name, ver: (ph.ver || 0) + 1 }); }
-    else { id = uidF('p'); try { await putBlob(id, c.blob); } catch (e) { toast('Photo non enregistrée : plus de place sur le téléphone ?'); return; } photos().push(Object.assign({ id, key: id, name, ver: 1 }, c.ph)); }
+    else { id = uidF('p'); binAdd(id); try { await putBlob(id, c.blob); } catch (e) { toast('Photo non enregistrée : plus de place sur le téléphone ?'); return; } photos().push(Object.assign({ id, key: id, name, ver: 1 }, c.ph)); }
     const edit = !!c.editId; cal = c; endCal(); if (!edit) { const S = bgState(); S.a = 'p:' + id; S.b = null; bgArm = false; } persist(); applyBg(); /* recalage : l'affichage choisi reste tel quel */ try { redraw(); } catch (e) {}
     toast(`« ${name} » ajoutée aux fonds de carte`); });
   async function renamePhoto(id) { const ph = photoById(id); if (!ph) return; const nm = await ask('Nouveau nom de la photo ?', ph.name || ''); if (nm == null || !String(nm).trim()) return; ph.name = String(nm).trim(); persist(); applyBg(); }
   async function delPhoto(id) { const ph = photoById(id); if (!ph) return; if (!(await ask(`Supprimer la photo « ${ph.name} » ?`))) return;
-    current.photos = photos().filter(p => p.id !== id); if (!(zonesUsing(ph.key))) await delBlob(ph.key).catch(() => {}); persist(); applyBg(); try { redraw(); } catch (e) {} }
-  const zonesUsing = key => { try { return (typeof zones !== 'undefined' ? zones : []).some(z => z.id !== current.id && Array.isArray(z.photos) && z.photos.some(p => p.key === key)); } catch (e) { return false; } };
+    current.photos = photos().filter(p => p.id !== id); binAdd(ph.key); /* image gardée jusqu'à la prochaine ouverture : ↶ peut la rappeler */ persist(); applyBg(); try { redraw(); } catch (e) {} }
 
   // ---------- écran : liste des fonds, superposition, photos ----------
   function renderBgUi() { try { const Pv = FP(); if (Pv && Pv.render && Pv !== root.ZF) Pv.render(); } catch (e) {} const box = q('bgList'); if (!box) return; const P = bgPick(), L0 = bgSources(); box.innerHTML = '';
