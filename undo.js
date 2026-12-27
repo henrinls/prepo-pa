@@ -7,15 +7,18 @@
    - Changements très rapprochés (< 400 ms) = une seule action ; juste après une annulation (0,3 s), les recalculs automatiques ne comptent pas.
    - Rétablir (↷, grisé tant que rien n'a été annulé) refait l'action annulée ; une nouvelle action vide les actions à rétablir.
    - Changer de zone vide la pile (on n'annule pas d'une zone à l'autre). 50 actions au plus.
+   - Travail en plusieurs gestes (calage d'une photo, fonds.js) : scope({ undo, redo, size, redoSize }) lui confie ↶ et ↷ le temps qu'il dure ; scope(null)
+     les rend à l'appli.
    - Raccourcis clavier Cmd+Z / Ctrl+Z (annuler), Cmd+Maj+Z / Ctrl+Y (rétablir), sur ordinateur, hors champ de saisie. */
 const Undo = (() => {
   const IGNORE = ['center', 'zoom', 'bearing', 'updated', 'elevAuto'], MAX = 50, GROUP = 400, AFTER = 300;
-  let cfg = null, stack = [], redoStack = [], lastFull = null, lastCmp = null, lastKey = null, tRec = 0, tUndo = 0, busy = false;
+  let cfg = null, stack = [], redoStack = [], lastFull = null, lastCmp = null, lastKey = null, tRec = 0, tUndo = 0, busy = false, sc = null;
   function cmpStr(obj) { const ig = new Set(IGNORE.concat(cfg.ignore || [])); return JSON.stringify(obj, (k, v) => (ig.has(k) ? undefined : v)); }
   function sync() {
     const b = document.getElementById('btnUndo'), r = document.getElementById('btnRedo');
-    if (b) { b.disabled = !stack.length; b.title = stack.length ? `Annuler la dernière action (${stack.length})` : 'Rien à annuler'; }
-    if (r) { r.disabled = !redoStack.length; r.title = redoStack.length ? `Rétablir l'action annulée (${redoStack.length})` : 'Rien à rétablir'; }
+    const n = sc ? sc.size() : stack.length, m = sc ? sc.redoSize() : redoStack.length;
+    if (b) { b.disabled = !n; b.title = n ? `Annuler la dernière action (${n})` : 'Rien à annuler'; }
+    if (r) { r.disabled = !m; r.title = m ? `Rétablir l'action annulée (${m})` : 'Rien à rétablir'; }
   }
   function record() {
     if (!cfg || busy) return;
@@ -34,12 +37,15 @@ const Undo = (() => {
     try { const st = cfg.state(); lastKey = st.key; lastFull = JSON.stringify(st.obj); lastCmp = cmpStr(st.obj); } catch (e) {}
     sync(); if (cfg.toast) cfg.toast(msg);
   }
+  function scope(o) { sc = o || null; sync(); }
   function undo() {
+    if (sc) return sc.undo();
     if (!cfg) return;
     if (!stack.length) { if (cfg.toast) cfg.toast('Rien à annuler'); return; }
     redoStack.push(lastFull); apply(stack.pop(), 'Dernière action annulée');
   }
   function redo() {
+    if (sc) return sc.redo();
     if (!cfg) return;
     if (!redoStack.length) { if (cfg.toast) cfg.toast('Rien à rétablir'); return; }
     stack.push(lastFull); apply(redoStack.pop(), 'Action rétablie');
@@ -56,5 +62,5 @@ const Undo = (() => {
   }
   const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const ICON_REDO = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform:scaleX(-1)"><path d="M9 14 4 9l5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  return { init, record, undo, redo, ICON, ICON_REDO, size: () => stack.length, redoSize: () => redoStack.length };
+  return { init, record, undo, redo, scope, ICON, ICON_REDO, size: () => stack.length, redoSize: () => redoStack.length };
 })();

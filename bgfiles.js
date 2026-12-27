@@ -120,7 +120,7 @@
         else todo.push(f); }
       for (const f of todo) { const k = await kindOf(f).catch(() => 'inconnu');
         if (k === 'geotiff') await impTiff(f, rep); else if (k === 'mbtiles') await impMbt(f, rep);
-        else rep.push({ name: f.name, ok: false, txt: k === 'vide' ? 'fichier vide' : k === 'photo' ? 'simple image, sans géoréférencement : utilise « Géoréférencer une photo »' : 'ce n\'est pas un fond de carte (GeoTIFF ou MBTiles)' }); } }
+        else rep.push({ name: f.name, ok: false, txt: k === 'vide' ? 'fichier vide' : k === 'photo' ? 'simple image, sans géoréférencement : utilise « Importer une photo et la géoréférencer »' : 'ce n\'est pas un fond de carte (GeoTIFF ou MBTiles)' }); } }
     finally { await keepAwake(false); hide(); busy = false; }
     persist(); try { applyBg(true); } catch (e) {} render(); try { redraw(); } catch (e) {}
     const ok = rep.filter(r => r.ok); if (ok.length) { const B = ok.map(r => r.m.bounds); try { map.fitBounds(L.latLngBounds([[Math.min(...B.map(b => b.s)), Math.min(...B.map(b => b.w))], [Math.max(...B.map(b => b.n)), Math.max(...B.map(b => b.e))]]), { padding: [30, 30] }); } catch (e) {} }
