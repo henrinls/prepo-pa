@@ -220,3 +220,6 @@ button,input,select,label,a{touch-action:manipulation}
 .axh{background:none;border:0;cursor:grab;touch-action:none}
 .axh span{display:block;width:18px;height:18px;margin:13px;border-radius:50%;background:#ff8c00;border:2.5px solid #fff;box-shadow:0 0 0 1.5px #000a,0 1px 4px #000a;box-sizing:border-box;transition:transform .12s}
 .axh.lifting span{transform:scale(1.4)}
+/* 27/12/2026 (Henri) : boutons ronds en carré, deux par deux, comme dans trace-isv (téléphone debout) ; en 320 px, ↷ ou ⌖ étaient cachés */
+#top .rightcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;pointer-events:none}#top .rbtns{display:flex;gap:8px}#top .rbtns>*{pointer-events:auto}
+@media (max-width:560px){#top .rbtns{flex-wrap:wrap;justify-content:flex-end;max-width:92px}#top .rightcol{position:absolute;right:10px;top:calc(30px + env(safe-area-inset-top))}#top #btnZones{max-width:calc(100vw - 124px)}}

@@ -9,7 +9,7 @@
      Esri, photos IGN, carte topo = Plan IGN en France, OpenTopoMap ailleurs), chaque fond importé seul, chaque photo géoréférencée ;
    - toucher un fond le remplace ; « Superposer en transparence » puis un 2e fond : la feuille se ferme, un curseur sur la carte règle la
      part de chacun (50 % au départ, toujours affiché tant que les deux sont superposés) ; retoucher le bouton = retour au 1er fond ;
-   - choix gardé PAR ZONE (current.bg) ; autour d'un fond qui ne couvre pas tout : le fond Internet choisi dans les menus (Zones ou Param. selon l'appli), sinon gris ;
+   - choix gardé PAR ZONE (current.bg) ; autour d'un fond qui ne couvre pas tout : le fond Internet choisi dans Affichage › Mes fonds de carte, sinon gris ;
    - « Géoréférencer une photo » : on cale la photo (2 points), on la vérifie posée en transparence sur la carte de son choix, puis l'appli
      demande son nom ; elle devient un fond comme les autres ; autant de photos qu'on veut par zone (current.photos) ;
    - calage (27/12/2026) : on pince pour zoomer sur la photo ; chaque point posé, sur la photo comme sur la carte, se déplace au doigt et n'est
@@ -33,7 +33,7 @@
 .calpt.lifting svg{transform:scale(1.15)} .calpt.frozen{pointer-events:none!important;opacity:.6} #calChk.swap>b,#calChk.swap>small,#calChk.swap .ccb{display:none}
 .leaflet-container.calmode .leaflet-interactive{pointer-events:none!important} #banner .calbb{display:flex;gap:8px;justify-content:center;margin-top:7px} #banner .calbb button{background:#111;color:#ffd400;border:1px solid #111;padding:8px 14px;font-weight:700;border-radius:8px;font-size:14px;line-height:1.2} #banner .calbb button.ok{background:#1f7a2e;color:#fff;border-color:#1f7a2e} .calbtns button{white-space:nowrap;padding-left:4px;padding-right:4px} .calbtns button:disabled{opacity:.4} @media (max-height:500px){#banner .calbb{display:inline-flex;margin:0 0 0 10px;vertical-align:middle}}
 #calChk .ccb{display:flex;gap:8px}#calChk .ccb button{flex:1;padding:9px 6px}
-body.calchk #banner{display:none} @media (max-height:500px){#calChk{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 10px;max-width:600px}#calChk>b,#calChk>small{display:none}#calChk label{flex:1 1 0;min-width:0}#calChk .ccb{flex:1 0 100%}#calChk .ccb button{padding:7px 6px}}`; document.head.append(st); }
+body.calchk #banner{display:none} body.calon #stepBar,body.calon #stepInfo,body.calon #sumWarn,body.calon #relWarn,body.calon #supBar,body.calon #capInfo{visibility:hidden} @media (max-height:500px){#calChk{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 10px;max-width:600px}#calChk>b,#calChk>small{display:none}#calChk label{flex:1 1 0;min-width:0}#calChk .ccb{flex:1 0 100%}#calChk .ccb button{padding:7px 6px}}`; document.head.append(st); }
   const uidF = p => (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---------- sources Internet ----------
@@ -194,7 +194,9 @@ body.calchk #banner{display:none} @media (max-height:500px){#calChk{flex-directi
     chkBar.classList.toggle('hidden', cal.step !== 5); chkBar.classList.toggle('swap', !!cal.swap); setBanner(null);
     if (calOnImg()) showCalImg(); else { q('calBox').classList.add('hidden'); if (cal.step !== 5 || cal.swap) calBanner(); }
     calPts(); applyBg(); calSync(); try { redraw(); } catch (e) {} }
-  function startCal() { cal.hist = []; cal.redo = []; calSync(); try { closeSheet(); } catch (e) {} try { measPause(true); } catch (e) {} chkBar.classList.add('hidden'); if (cal.step === 4) showCheck(); else showCalImg(); }
+  /* les menus d'où l'on vient (feuille du bas, Affichage) laissent la carte libre */
+  function closeMenus() { try { closeSheet(); } catch (e) {} try { ShowMenu.close(); } catch (e) {} try { closeShowPop(); } catch (e) {} }
+  function startCal() { cal.hist = []; cal.redo = []; calSync(); closeMenus(); try { measPause(true); } catch (e) {} chkBar.classList.add('hidden'); if (cal.step === 4) showCheck(); else showCalImg(); }
   let calUrl = null;
   /* 27/12/2026 (Henri) : poignée au bout de la tige du bas, pour glisser la croix en voyant son centre ; calNear = distance du doigt à la croix, tige comprise
      (dx, dy : du centre au doigt) */
@@ -279,6 +281,7 @@ body.calchk #banner{display:none} @media (max-height:500px){#calChk{flex-directi
   // ---- les points sur la carte : appui long puis glisser, comme les autres objets, qui ne répondent pas pendant le calage ----
   const CM = {};
   function calPts() { const on = !!cal && (cal.step === 2 || cal.step >= 4) && !calOnImg(); map.getContainer().classList.toggle('calmode', on);
+    document.body.classList.toggle('calon', !!cal); /* barre d'étape, alertes et cartouche des caps couvriraient les points */
     document.body.classList.toggle('calchk', !!cal && cal.step === 5 && !cal.swap); /* vérification : les consignes de l'appli (« Pas de vent »…) cacheraient les points */
     [1, 2].forEach(n => { const ll = on && cal.pts['m' + n]; if (!ll) { if (CM[n]) { CM[n].remove(); delete CM[n]; } return; }
       if (CM[n]) CM[n].setLatLng([ll.lat, ll.lng]); else CM[n] = calMarker(n, ll);
@@ -286,7 +289,7 @@ body.calchk #banner{display:none} @media (max-height:500px){#calChk{flex-directi
   function calMarker(n, ll) {
     const m = L.marker([ll.lat, ll.lng], { interactive: false, keyboard: false, zIndexOffset: 5000, icon: L.divIcon({ className: 'calpt', iconSize: [64, 112], iconAnchor: [32, 32], html: calSvg(n) }) }).addTo(map), el = m.getElement();
     /* même délai et même tolérance que longPressDrag (app.js), mais le point garde son écart au doigt, qui ne le cache pas */
-    const hold = typeof HOLD_MS === 'number' ? HOLD_MS : 450, tol = typeof MOVE_TOL === 'number' ? MOVE_TOL : 10;
+    const hold = () => typeof holdMs === 'function' ? holdMs() : typeof HOLD_MS === 'number' ? HOLD_MS : 450, tol = typeof MOVE_TOL === 'number' ? MOVE_TOL : 10;
     let d = null, tm = null; const at = e => { const t = e.touches && e.touches[0] || e; return { x: t.clientX, y: t.clientY }; };
     const T = [['touchmove', e => move(e)], ['mousemove', e => move(e)], ['touchend', () => up()], ['mouseup', () => up()], ['touchcancel', () => up(true)], ['touchstart', e => { if (e.touches.length > 1) up(true); }]];
     const off = () => T.forEach(([t, f]) => document.removeEventListener(t, f, true));
@@ -306,7 +309,7 @@ body.calchk #banner{display:none} @media (max-height:500px){#calChk{flex-directi
       d = { p0: at(e), held: false, moved: false };
       T.forEach(([t, f]) => document.addEventListener(t, f, { capture: true, passive: false }));
       tm = setTimeout(() => { tm = null; if (!d || !cal) return; const r = map.getContainer().getBoundingClientRect(), c = map.latLngToContainerPoint(m.getLatLng()); d.held = true; d.dx = c.x - (d.p0.x - r.left); d.dy = c.y - (d.p0.y - r.top);
-        const g = map.dragging && map.dragging._draggable; try { if (g && g.finishDrag) g.finishDrag(true); } catch (er) {} map.dragging.disable(); el.classList.add('lifting'); if (navigator.vibrate) try { navigator.vibrate(25); } catch (er) {} }, hold); };
+        const g = map.dragging && map.dragging._draggable; try { if (g && g.finishDrag) g.finishDrag(true); } catch (er) {} map.dragging.disable(); el.classList.add('lifting'); if (navigator.vibrate) try { navigator.vibrate(25); } catch (er) {} }, hold()); };
     m.calDown = down; el.addEventListener('touchstart', down, { passive: true }); el.addEventListener('mousedown', down);
     /* appui simple : sur le centre ou la poignée de la croix attendue, rien ; à côté, ou sur l'autre croix, il pose le point comme ailleurs sur la carte */
     ['click', 'dblclick'].forEach(t => el.addEventListener(t, e => { const r = map.getContainer().getBoundingClientRect(), c = map.latLngToContainerPoint(m.getLatLng()), x = e.clientX - r.left - c.x, y = e.clientY - r.top - c.y;
@@ -388,7 +391,7 @@ body.calchk #banner{display:none} @media (max-height:500px){#calChk{flex-directi
   function mixLabels(P, v) { if (!P.b) return; const t = `${bgLabel(P.a, true)} ${100 - v} % · ${bgLabel(P.b, true)} ${v} % (en haut)`; const R = q('bgMixR'); R.title = t; R.setAttribute('aria-valuetext', t); } /* plus de texte affiché (Henri) : seulement l'info-bulle et l'accessibilité */
   function bgTap(k) { const S = bgState(), P = bgPick();
     if (bgArm || P.b) { if (k === P.a) { toast('Choisis un autre fond que le premier'); return; }
-      S.a = P.a; if (bgArm) S.mix = 0.5; S.b = k; bgArm = false; persist(); applyBg(); try { closeSheet(); } catch (e) {} return; }
+      S.a = P.a; if (bgArm) S.mix = 0.5; S.b = k; bgArm = false; persist(); applyBg(); closeMenus(); return; }
     S.a = k; S.b = null; persist(); applyBg(); }
   function bgChoose(k) { const S = bgState(); S.a = k; S.b = null; bgArm = false; persist(); applyBg(); }
   function mixBtn() { const S = bgState(), P = bgPick();

@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>prepo-PA · précision d’atterrissage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.26.0">
+<link rel="stylesheet" href="style.css?v=1.27.0">
 </head>
 <body>
 <div id="map"></div>
@@ -27,10 +27,14 @@
     <button id="btnZones" class="pill" title="Zones">☰ <span id="zoneName">Nouvelle zone</span></button>
   </div>
   <div class="spacer"></div>
-  <button id="btnNorth" class="round" title="Nord en haut"><span id="compassNeedle">▲<small>N</small></span></button>
-  <button id="btnAxisUp" class="round" title="Axe de finale vers le haut"><span class="axisIco">↑<small>AXE</small></span></button>
-  <button id="btnFit" class="round" title="Voir toute la figure">⤢</button>
-  <button id="btnLocate" class="round" title="Ma position">⌖</button>
+  <div class="rightcol">
+    <div class="rbtns">
+      <button id="btnNorth" class="round" title="Nord en haut"><span id="compassNeedle">▲<small>N</small></span></button>
+      <button id="btnAxisUp" class="round" title="Axe de finale vers le haut"><span class="axisIco">↑<small>AXE</small></span></button>
+      <button id="btnFit" class="round" title="Voir toute la figure">⤢</button>
+      <button id="btnLocate" class="round" title="Ma position">⌖</button>
+    </div>
+  </div>
 </header>
 
 <div id="banner" class="hidden"></div>
@@ -72,6 +76,25 @@
 
 <div id="measureBox" class="hidden"></div>
 
+<!-- 27/12/2026 (Henri) : fonds de carte et photos géoréférencées dans le menu Affichage, comme dans trace-isv (showmenu.js y place #bgBox) -->
+<div id="bgHold" class="hidden"><div id="bgBox">
+    <div class="bgph">Fond de carte</div>
+    <div id="bgList" class="bglist"></div>
+    <div class="row"><button id="bgMixBtn" class="wide">Superposer en transparence</button></div>
+    <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun (il reste affiché tant que les deux sont superposés ; retouche le bouton pour revenir au 1er fond). Satellite Esri (monde), photos IGN (France), carte topo (Plan IGN en France, OpenTopoMap ailleurs, pas téléchargeable pour le hors-ligne). Automatique : tous les fonds importés de la zone, le plus précis dessus ; autour d'eux, le fond Internet choisi dans « Mes fonds de carte », plus bas. Le choix est gardé pour chaque zone ; le PDF reprend ce qui est affiché.</p>
+    <div class="bgph">Mes fonds de carte</div>
+    <ul id="bgfList" class="bgflist"></ul>
+    <div id="bgPhotos" class="bgphotos"></div>
+    <div class="row"><button id="bgfImport" class="wide">📂 Importer un fond de carte (déjà géoréférencé)</button></div>
+    <input type="file" id="bgfFile" multiple class="hidden">
+    <p class="hint">GeoTIFF (découpé sur le téléphone, écran gardé allumé en noir : laisse l'appli ouverte) ou MBTiles (prêt à l'emploi) ; un .zip qui en contient est ouvert. Plusieurs fonds peuvent se superposer. Ils restent sur ce téléphone (pas dans l'export).</p>
+    <div class="row"><button id="bgGeoref" class="wide">📷 Importer une photo et la géoréférencer</button></div>
+    <input type="file" id="photoFile" accept="image/*" class="hidden">
+    <p class="hint warnline" id="photoWarn">⚠️ Uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol) ou une carte scannée. Une photo oblique ne peut pas se caler sur la carte.</p>
+    <p class="hint">Calage par 2 points : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. Pince pour zoomer ; chaque point s'ajuste par la poignée ronde de sa croix (sur la carte, appui long puis glisse), puis « Valider ». Photo en place : appui long sur la poignée du point 1 ou 2, puis glisse pour l'ajuster, ou relâche pour prendre un autre point ; « Valider », puis un nom : elle devient un fond de carte. ✎ renommer, 🎯 recaler (reprend les deux points déjà posés), 🗑 supprimer. Les photos restent sur ce téléphone (pas dans l'export).</p>
+    <label>Fond Internet autour d'un fond qui ne couvre pas tout (fond importé, photo)</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select>
+    <p class="hint">Ce choix vaut pour toutes tes zones.</p>
+</div></div>
 <section id="sheet" class="hidden">
   <div class="grab" id="grab"><span></span></div>
   <div class="tabs">
@@ -103,23 +126,6 @@
 
     <h3>Altitude du terrain</h3>
     <div class="grid2"><div><label>Corrigée (m), vide = auto</label><input id="z_elev" inputmode="numeric"></div><div><p class="hint" id="elevAuto"></p></div></div>
-
-    <h3>Fond de carte</h3>
-    <div id="bgList" class="bglist"></div>
-    <div class="row"><button id="bgMixBtn" class="wide">Superposer en transparence</button></div>
-    <p class="hint">Touche un fond pour l'afficher. Pour en comparer deux : « Superposer en transparence », puis le 2e fond ; le curseur sur la carte règle la part de chacun (il reste affiché tant que les deux sont superposés ; retouche le bouton pour revenir au 1er fond). Satellite Esri (monde), photos IGN (France), carte topo (Plan IGN en France, OpenTopoMap ailleurs, pas téléchargeable pour le hors-ligne). Automatique : tous les fonds importés de la zone, le plus précis dessus ; autour d'eux, le fond Internet choisi dans « Mes fonds de carte », plus bas. Le choix est gardé pour chaque zone ; le PDF reprend ce qui est affiché.</p>
-    <h3>Mes fonds de carte</h3>
-    <ul id="bgfList" class="bgflist"></ul>
-    <div id="bgPhotos" class="bgphotos"></div>
-    <div class="row"><button id="bgfImport" class="wide">📂 Importer un fond de carte (déjà géoréférencé)</button></div>
-    <input type="file" id="bgfFile" multiple class="hidden">
-    <p class="hint">GeoTIFF (découpé sur le téléphone, écran gardé allumé en noir : laisse l'appli ouverte) ou MBTiles (prêt à l'emploi) ; un .zip qui en contient est ouvert. Plusieurs fonds peuvent se superposer. Ils restent sur ce téléphone (pas dans l'export).</p>
-    <div class="row"><button id="bgGeoref" class="wide">📷 Importer une photo et la géoréférencer</button></div>
-    <input type="file" id="photoFile" accept="image/*" class="hidden">
-    <p class="hint warnline" id="photoWarn">⚠️ Uniquement une photo prise <b>à la verticale</b> (drone ou avion, appareil pointé droit vers le sol) ou une carte scannée. Une photo oblique ne peut pas se caler sur la carte.</p>
-    <p class="hint">Calage par 2 points : un point sur la photo, le même sur la carte, puis un 2e point loin du premier. Pince pour zoomer, sur la photo comme sur la carte ; chaque point s'ajuste tant que tu n'as pas touché « Valider » par la poignée ronde de sa croix (sur la photo, fais-la glisser ; sur la carte, appui long puis glisse). La photo est ensuite posée en transparence sur la carte de ton choix pour vérifier le calage : appui long sur la poignée du point 1 ou 2, puis glisse pour l'ajuster (la photo suit), ou relâche pour prendre un autre point, sur la carte puis sur la photo ; « Valider », puis donne-lui un nom : elle devient un fond de carte comme les autres (seule ou superposée). Autant de photos que tu veux par zone ; elles restent sur ce téléphone (pas dans l'export). ✎ renommer, 🎯 recaler (reprend les deux points déjà posés), 🗑 supprimer.</p>
-    <label>Fond Internet autour d'un fond qui ne couvre pas tout (fond importé, photo)</label><select id="p_bgUnder"><option value="esri">Satellite Esri</option><option value="ign">Photos IGN</option><option value="topo">Carte topo</option></select>
-    <p class="hint">Ce choix vaut pour toutes tes zones.</p>
 
     <h3>Export</h3>
     <div class="row"><button id="btnPdf" class="wide primary">📄 PDF A4</button></div>
@@ -215,24 +221,24 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=1.26.0"></script>
-<script src="vendor/leaflet-rotate.js?v=1.26.0"></script>
-<script src="geo.js?v=1.26.0"></script>
-<script src="undo.js?v=1.26.0"></script>
-<script src="calib.js?v=1.26.0"></script>
-<script src="barb.js?v=1.26.0"></script>
-<script src="wmm.js?v=1.26.0"></script>
-<script src="clubs.js?v=1.26.0"></script>
-<script src="wind.js?v=1.26.0"></script>
-<script src="windpick.js?v=1.26.0"></script>
-<script src="pdfview.js?v=1.26.0"></script>
-<script src="lpmove.js?v=1.26.0"></script>
-<script src="terrain.js?v=1.26.0"></script>
-<script src="tiles.js?v=1.26.0"></script>
-<script src="bgfiles.js?v=1.26.0"></script>
-<script src="fonds.js?v=1.26.0"></script>
-<script src="app.js?v=1.26.0"></script>
-<script src="mypos.js?v=1.26.0"></script>
-<script src="showmenu.js?v=1.26.0"></script>
+<script src="vendor/leaflet.js?v=1.27.0"></script>
+<script src="vendor/leaflet-rotate.js?v=1.27.0"></script>
+<script src="geo.js?v=1.27.0"></script>
+<script src="undo.js?v=1.27.0"></script>
+<script src="calib.js?v=1.27.0"></script>
+<script src="barb.js?v=1.27.0"></script>
+<script src="wmm.js?v=1.27.0"></script>
+<script src="clubs.js?v=1.27.0"></script>
+<script src="wind.js?v=1.27.0"></script>
+<script src="windpick.js?v=1.27.0"></script>
+<script src="pdfview.js?v=1.27.0"></script>
+<script src="lpmove.js?v=1.27.0"></script>
+<script src="terrain.js?v=1.27.0"></script>
+<script src="tiles.js?v=1.27.0"></script>
+<script src="bgfiles.js?v=1.27.0"></script>
+<script src="fonds.js?v=1.27.0"></script>
+<script src="app.js?v=1.27.0"></script>
+<script src="mypos.js?v=1.27.0"></script>
+<script src="showmenu.js?v=1.27.0"></script>
 </body>
 </html>

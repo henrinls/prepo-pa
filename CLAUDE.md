@@ -18,7 +18,7 @@ Ajouter ici chaque règle propre à l'appli donnée par Henri et chaque piège r
 | fonds.js, bgfiles.js, terrain.js, tiles.js | fonds de carte et photos géoréférencées ; import GeoTIFF / MBTiles ; projections ; découpage en tuiles |
 | lpmove.js | menu « Déplacer » après un appui long relâché sur place ; place des bandeaux jaunes |
 | mypos.js | point bleu, « Ma position » |
-| undo.js, showmenu.js, pdfview.js, clubs.js | ↶ ↷ ; menu « Affichage » ; aperçu PDF ; liste des centres |
+| undo.js, showmenu.js, pdfview.js, clubs.js | ↶ ↷ ; menu « Affichage », avec les fonds de carte (`#bgBox`, rangé dans `#bgHold`) ; aperçu PDF ; liste des centres |
 | sw.js | service worker : cache de l'appli (`APP_CACHE`) et des tuiles (`TILE_CACHE`) |
 | vendor/ | Leaflet, leaflet-rotate, jsPDF, pdf.js |
 
@@ -27,7 +27,7 @@ Dans le code : `current` = zone ouverte, `profile` = manœuvre, `d0/s0/h0` et `d
 ## Publier une version (ce qui est propre à prepo-pa)
 Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Numéro : `VERSION` (app.js), `APP_CACHE` (sw.js, `pa-app-v…`) et tous les `?v=` (index.html, 20 lignes). Avec A = ancien et N = nouveau numéro :
-  `A=1.26.0 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
+  `A=1.27.0 N=X.Y.Z; perl -pi -e "s/(\?v=|VERSION = '|pa-app-v)\Q$A\E/\${1}$N/g" index.html sw.js app.js; grep -c "?v=$N" index.html`
 - Pas de banc d'essai dans ce dépôt : essai Playwright, format téléphone, service worker bloqué, prévision simulée, en comparant avant / après, avec et sans cible, et en relevant les erreurs JS.
 
 ## Vocabulaire
@@ -53,7 +53,6 @@ Les pièges et règles communs aux applis carte sont dans le `CLAUDE.md` du doss
 - **Mesure** (règle commune) : depuis ＋◆, toucher un point de la mesure y pose un repère, et la pose continue (`measMarker`).
 - **Bandeau jaune** (règle commune) : `bannerHeld` compte aussi l'étalonnage (`Calib.mode`) ; corrigé en v1.24.2.
 - **Rechargement après mise à jour** (règle commune) : `busyNow()`, `BUSY_WINS`, étalonnage compris (v1.24.3).
-- **Calage d'une photo** (fonds.js, v1.25.0) : photo dessinée dans un canvas (`#calCv`), jamais agrandie par sa taille CSS ; points glissés sans appui long sur la photo, avec appui long sur la carte (`calMarker`), retenus seulement par « Valider » ; photo en place, « Déplacer » (`cal.swap`) reprend un point sur la carte puis sur la photo, l'étape reste 5 et `cal.ph` ne change qu'à la fin ; tout geste qui change un point appelle `calSave()` avant (↶ ↷ du calage, `Undo.scope`) ; `recal` reprend les deux points déjà posés.
 - **Textes d'aide** : ne pas y écrire en dur les valeurs par défaut de la manœuvre.
 - Nouveau réglage de manœuvre : `DEFAULT_PARAMS`, `PROFILE_KEYS` et champ `p_…` d'index.html ; sinon il n'est ni commun aux zones ni exporté.
 - Boutons d'affichage de la colonne : masqués, mais « cliqués » par showmenu.js, qui lit leur classe `on` ; ne pas les supprimer.
