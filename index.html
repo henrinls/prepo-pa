@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>prepo-PA · précision d’atterrissage</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.27.0">
+<link rel="stylesheet" href="style.css?v=1.27.1">
 </head>
 <body>
 <div id="map"></div>
@@ -47,14 +47,16 @@
 <nav id="quick">
   <button id="qWind" title="Vent : prévision Internet (tableau) ou vent forcé"></button>
   <button id="qUnforce" class="hidden" title="Supprimer le vent forcé : revenir au vent d'Internet">✕ forcé</button>
+  <div class="qsep"></div>
+  <!-- 27/12/2026 (Henri) : même ordre que trace-isv : conditions, puis Affichage (placé par showmenu.js avant 📏), 📏, ajouter, régler -->
+  <button id="qMeasure" title="Mesurer cap et distance entre deux points">📏</button>
+  <div class="qpair"><button id="qReperes" title="Afficher / masquer les repères">◆</button><button id="qRepAdd" title="Nouveau repère : ◆ libre ou 📡 GPS">＋◆</button></div>
   <button id="qSide" title="Prépo à gauche ou à droite"></button>
   <button id="qTicks" data-sm="Cercle des 100 m · degrés" title="Cercle des 100 m (degrés) autour de la cible">0°</button>
   <button id="qC20" data-sm="Cercle des 20 m" title="Cercle des 20 m autour de la cible">20 m</button>
   <button id="qSector" title="Afficher / masquer le secteur de finale">Secteur</button>
   <button id="qPrepo" title="Afficher / masquer la prépo">Prépo</button>
   <button id="qPath" title="Afficher / masquer le chemin des prépos de 0 au vent max">0→7</button>
-  <div class="qpair"><button id="qReperes" title="Afficher / masquer les repères">◆</button><button id="qRepAdd" title="Nouveau repère : ◆ libre ou 📡 GPS">＋◆</button></div>
-  <button id="qMeasure" title="Mesurer cap et distance entre deux points">📏</button>
 </nav>
 
 <div id="windsBox" class="hidden">
@@ -221,24 +223,24 @@
 
 <div id="toast" class="hidden"></div>
 
-<script src="vendor/leaflet.js?v=1.27.0"></script>
-<script src="vendor/leaflet-rotate.js?v=1.27.0"></script>
-<script src="geo.js?v=1.27.0"></script>
-<script src="undo.js?v=1.27.0"></script>
-<script src="calib.js?v=1.27.0"></script>
-<script src="barb.js?v=1.27.0"></script>
-<script src="wmm.js?v=1.27.0"></script>
-<script src="clubs.js?v=1.27.0"></script>
-<script src="wind.js?v=1.27.0"></script>
-<script src="windpick.js?v=1.27.0"></script>
-<script src="pdfview.js?v=1.27.0"></script>
-<script src="lpmove.js?v=1.27.0"></script>
-<script src="terrain.js?v=1.27.0"></script>
-<script src="tiles.js?v=1.27.0"></script>
-<script src="bgfiles.js?v=1.27.0"></script>
-<script src="fonds.js?v=1.27.0"></script>
-<script src="app.js?v=1.27.0"></script>
-<script src="mypos.js?v=1.27.0"></script>
-<script src="showmenu.js?v=1.27.0"></script>
+<script src="vendor/leaflet.js?v=1.27.1"></script>
+<script src="vendor/leaflet-rotate.js?v=1.27.1"></script>
+<script src="geo.js?v=1.27.1"></script>
+<script src="undo.js?v=1.27.1"></script>
+<script src="calib.js?v=1.27.1"></script>
+<script src="barb.js?v=1.27.1"></script>
+<script src="wmm.js?v=1.27.1"></script>
+<script src="clubs.js?v=1.27.1"></script>
+<script src="wind.js?v=1.27.1"></script>
+<script src="windpick.js?v=1.27.1"></script>
+<script src="pdfview.js?v=1.27.1"></script>
+<script src="lpmove.js?v=1.27.1"></script>
+<script src="terrain.js?v=1.27.1"></script>
+<script src="tiles.js?v=1.27.1"></script>
+<script src="bgfiles.js?v=1.27.1"></script>
+<script src="fonds.js?v=1.27.1"></script>
+<script src="app.js?v=1.27.1"></script>
+<script src="mypos.js?v=1.27.1"></script>
+<script src="showmenu.js?v=1.27.1"></script>
 </body>
 </html>

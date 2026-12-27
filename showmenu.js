@@ -23,8 +23,8 @@
     { id: 'qHi', label: 'Ouverture haute des derniers', svg: S('<path d="M3 12h8" stroke="#fff" stroke-width="2.4"/><path d="M12 12h7" stroke="#fff" stroke-dasharray="2 2"/><path d="M20 8v8" stroke="#fff" stroke-width="2.4"/>') }];
   const items = DEFS.filter(d => $(d.id)); if (!items.length) return;
   const first = $(items[0].id), btn = document.createElement('button'); btn.id = 'qShowMenu'; btn.title = 'Choisir ce qui est affiché sur la carte'; btn.textContent = 'Affichage';
-  const anchor = $('qRec') || first; /* Setup PSV : après les réglages des portes, à la place de « Snap » (ordre des boutons : conditions, réglages, affichages, mesure) */
-  anchor.parentNode.insertBefore(btn, anchor.closest('.qpair') === anchor.parentNode ? anchor.parentNode : anchor);
+  const anchor = $('qMeasure') || first; /* 27/12/2026 (Henri) : même ordre que trace-isv : conditions, Affichage, 📏, ajouter, régler */
+  anchor.parentNode.insertBefore(btn, anchor);
   items.forEach(d => $(d.id).classList.add('smHidden'));
   const pop = document.createElement('div'); pop.id = 'showPop'; pop.className = 'hidden'; document.body.appendChild(pop);
   const bg = $('bgBox'), hold = $('bgHold');

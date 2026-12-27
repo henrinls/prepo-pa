@@ -223,3 +223,4 @@ button,input,select,label,a{touch-action:manipulation}
 /* 27/12/2026 (Henri) : boutons ronds en carré, deux par deux, comme dans trace-isv (téléphone debout) ; en 320 px, ↷ ou ⌖ étaient cachés */
 #top .rightcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;pointer-events:none}#top .rbtns{display:flex;gap:8px}#top .rbtns>*{pointer-events:auto}
 @media (max-width:560px){#top .rbtns{flex-wrap:wrap;justify-content:flex-end;max-width:92px}#top .rightcol{position:absolute;right:10px;top:calc(30px + env(safe-area-inset-top))}#top #btnZones{max-width:calc(100vw - 124px)}}
+#quick .qsep{height:10px;flex:none}
