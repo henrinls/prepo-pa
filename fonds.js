@@ -12,6 +12,8 @@
    - choix gardé PAR ZONE (current.bg) ; autour d'un fond qui ne couvre pas tout : le fond Internet choisi dans Param, sinon gris ;
    - « Géoréférencer une photo » : on cale la photo (2 points), on la vérifie posée en transparence sur la carte de son choix, puis l'appli
      demande son nom ; elle devient un fond comme les autres ; autant de photos qu'on veut par zone (current.photos) ;
+   - calage (27/12/2026) : on pince pour zoomer sur la photo ; chaque point posé, sur la photo comme sur la carte, se déplace au doigt et n'est
+     retenu qu'avec « Valider » ; photo en place, les points 1 et 2 restent sur la carte et la photo suit quand on les glisse ;
    - le PDF reprend ce qui est affiché, avec la mention des sources et de leurs parts (licences). */
 (function (root) {
   const q = id => document.getElementById(id);
@@ -22,7 +24,11 @@
 #bgMix input::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.7)}
 #bgMix input::-moz-range-track{height:3px;border-radius:2px;background:rgba(255,255,255,.6);box-shadow:0 0 2px rgba(0,0,0,.7)}
 #bgMix input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7.5px;border-radius:50%;background:rgba(255,212,0,.9);border:1.5px solid rgba(0,0,0,.55);box-shadow:0 0 3px rgba(0,0,0,.5)}
-#bgMix input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:rgba(255,212,0,.9);border:1.5px solid rgba(0,0,0,.55)} .bgphotos{display:flex;flex-direction:column;gap:6px;margin:6px 0} .bgph{display:flex;align-items:center;gap:6px}.bgph span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px} .bgph button{min-width:40px;height:36px;padding:0 8px} #calChk{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:1300;background:#121212;isolation:isolate;border:2px solid #ffd400;border-radius:14px;padding:10px 12px;color:#eee;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px;margin:0 auto} #calChk.hidden{display:none}#calChk b{font-size:15px;color:#fff}#calChk small{color:#aaa} #calChk label{display:flex;align-items:center;gap:10px;justify-content:space-between}#calChk label input[type=range]{flex:1;accent-color:#ffd400}#calChk select{flex:1;max-width:60%} #calChk .ccb{display:flex;gap:8px}#calChk .ccb button{flex:1;padding:9px 6px}`; document.head.append(st); }
+#bgMix input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:rgba(255,212,0,.9);border:1.5px solid rgba(0,0,0,.55)} .bgphotos{display:flex;flex-direction:column;gap:6px;margin:6px 0} .bgph{display:flex;align-items:center;gap:6px}.bgph span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px} .bgph button{min-width:40px;height:36px;padding:0 8px} #calChk{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:1300;background:#121212;isolation:isolate;border:2px solid #ffd400;border-radius:14px;padding:10px 12px;color:#eee;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px;margin:0 auto} #calChk.hidden{display:none}#calChk b{font-size:15px;color:#fff}#calChk small{color:#aaa} #calChk label{display:flex;align-items:center;gap:10px;justify-content:space-between}#calChk label input[type=range]{flex:1;accent-color:#ffd400}#calChk select{flex:1;max-width:60%} #calScroll{position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} #calWrap{display:none} #calCv{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.calpt,.calmark{width:64px;height:64px;background:none;border:0;border-radius:0} .calpt{pointer-events:auto!important;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none} .calmark{position:absolute;margin:-32px 0 0 -32px;pointer-events:none;display:block} .calpt svg,.calmark svg{display:block;width:64px;height:64px;pointer-events:none}
+.leaflet-container.calmode .leaflet-interactive{pointer-events:none!important} #banner .calbb{display:flex;gap:8px;justify-content:center;margin-top:7px} #banner .calbb button{background:#111;color:#ffd400;border:1px solid #111;padding:8px 14px;font-weight:700;border-radius:8px;font-size:14px;line-height:1.2} #banner .calbb button.ok{background:#1f7a2e;color:#fff;border-color:#1f7a2e} .calbtns button{white-space:nowrap;padding-left:4px;padding-right:4px} .calbtns button:disabled{opacity:.4} @media (max-height:500px){#banner .calbb{display:inline-flex;margin:0 0 0 10px;vertical-align:middle}}
+#calChk .ccb{display:flex;gap:8px}#calChk .ccb button{flex:1;padding:9px 6px}
+body.calchk #banner{display:none} @media (max-height:500px){#calChk{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 10px;max-width:600px}#calChk>b,#calChk>small{display:none}#calChk label{flex:1 1 0;min-width:0}#calChk .ccb{flex:1 0 100%}#calChk .ccb button{padding:7px 6px}}`; document.head.append(st); }
   const uidF = p => (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---------- sources Internet ----------
@@ -162,41 +168,118 @@
       cal = { blob, zone: current.id, w: cv.width, h: cv.height, step: 1, pts: {}, editId: null, name: String(file.name || '').replace(/\.[a-z0-9]+$/i, ''), op: 0.6 }; startCal(); }
     catch (e) { toast('Image illisible'); } }
   async function recal(id) { const ph = photoById(id); if (!ph) return; const blob = await getBlob(ph.key).catch(() => null); if (!blob) return toast('Photo introuvable sur ce téléphone');
-    cal = { blob, zone: current.id, w: ph.w, h: ph.h, step: 1, pts: {}, editId: id, name: ph.name, op: 0.6 }; startCal(); }
-  function startCal() { try { closeSheet(); } catch (e) {} try { measPause(true); } catch (e) {} chkBar.classList.add('hidden'); showCalImg(); }
+    /* photo déjà calée : on reprend ses deux points, tout de suite déplaçables sur la carte (« Recommencer » pour repartir de zéro) */
+    cal = { blob, zone: current.id, w: ph.w, h: ph.h, step: 4, pts: { i1: { u: ph.u1, v: ph.v1 }, m1: { ...ph.ll1 }, i2: { u: ph.u2, v: ph.v2 }, m2: { ...ph.ll2 } }, editId: id, name: ph.name, op: 0.6 }; startCal(); }
+  function startCal() { try { closeSheet(); } catch (e) {} try { measPause(true); } catch (e) {} chkBar.classList.add('hidden'); if (cal.step === 4) showCheck(); else showCalImg(); }
   let calUrl = null;
-  function showCalImg() { const n = cal.step === 1 ? 1 : 2;
-    q('calText').innerHTML = `<b>Point ${n} / 2 sur la photo</b> : touche un détail bien net et facile à retrouver sur la carte (angle de bâtiment, croisement, coin de piste…)${n === 2 ? ', <b>loin du premier</b>' : ''}.`;
-    if (!calUrl) calUrl = URL.createObjectURL(cal.blob); q('calImg').src = calUrl; q('calBox').classList.remove('hidden'); drawCalMarks(); }
-  function drawCalMarks() { const box = q('calWrap'), im = q('calImg'); box.querySelectorAll('.calmark').forEach(e => e.remove());
-    [1, 2].forEach(n => { const p = cal && cal.pts['i' + n]; if (!p) return; const m = document.createElement('span'); m.className = 'calmark'; m.textContent = n;
-      m.style.left = (p.u / cal.w * im.clientWidth) + 'px'; m.style.top = (p.v / cal.h * im.clientHeight) + 'px'; box.appendChild(m); }); }
-  function calZoom(f) { const im = q('calImg'), z = Math.max(1, Math.min(8, (+im.dataset.z || 1) * f)); im.dataset.z = z; im.style.width = (z * 100) + '%'; setTimeout(drawCalMarks, 30); }
-  function onImgTap(e) { if (!cal || (cal.step !== 1 && cal.step !== 3)) return; const im = q('calImg'), r = im.getBoundingClientRect();
-    const n = cal.step === 1 ? 1 : 2; cal.pts['i' + n] = { u: (e.clientX - r.left) / r.width * cal.w, v: (e.clientY - r.top) / r.height * cal.h }; drawCalMarks();
-    setTimeout(() => { q('calBox').classList.add('hidden'); cal.step++; calBanner(); }, 250); }
+  /* croix à centre ouvert : le détail visé reste visible ; mêmes repères sur la photo et sur la carte */
+  const CALCOL = { 1: '#ff3b30', 2: '#ffd400' };
+  const calSvg = n => { const d = 'M32 4V25M32 39V60M4 32H25M39 32H60'; return `<svg viewBox="0 0 64 64"><path d="${d}" stroke="#000" stroke-width="5" opacity=".6"/><path d="${d}" stroke="${CALCOL[n]}" stroke-width="2.5"/><circle cx="32" cy="32" r="1.5" fill="${CALCOL[n]}" stroke="#000" stroke-width=".6"/><circle cx="50" cy="14" r="9" fill="${CALCOL[n]}" stroke="#000"/><text x="50" y="18.5" text-anchor="middle" font-size="13" font-weight="800" font-family="sans-serif" fill="#000">${n}</text></svg>`; };
+  const calN = () => cal.step <= 2 ? 1 : 2;
+
+  // ---- la photo, zoomable : dessinée dans un canvas de la taille de l'écran (une image agrandie 20 fois saturerait la mémoire de l'iPhone) ----
+  const PV = { k: 1, x: 0, y: 0, W: 0, H: 0, raf: 0, ptr: new Map(), g: null }; /* pixel photo (u, v) → écran (x + u·k, y + v·k) */
+  const pvBase = () => Math.min(PV.W / cal.w, PV.H / cal.h);
+  function pvClamp() { const b = pvBase(); PV.k = Math.max(b, Math.min(Math.max(12, b * 8), PV.k));
+    PV.x = Math.max(PV.W / 2 - cal.w * PV.k, Math.min(PV.W / 2, PV.x)); PV.y = Math.max(PV.H / 2 - cal.h * PV.k, Math.min(PV.H / 2, PV.y)); }
+  function pvFit() { PV.k = pvBase(); PV.x = (PV.W - cal.w * PV.k) / 2; PV.y = (PV.H - cal.h * PV.k) / 2; }
+  function pvSize() { const b = q('calScroll'), W = b.clientWidth, H = b.clientHeight; if (!cal || !W || !H) return false; if (W === PV.W && H === PV.H) return true;
+    const c = PV.W ? { u: (PV.W / 2 - PV.x) / PV.k, v: (PV.H / 2 - PV.y) / PV.k, f: PV.k / pvBase() } : null, cv = q('calCv'), r = Math.min(3, window.devicePixelRatio || 1);
+    PV.W = W; PV.H = H; cv.width = Math.round(W * r); cv.height = Math.round(H * r);
+    if (!c || c.f < 1.01) pvFit(); else { PV.x = W / 2 - c.u * PV.k; PV.y = H / 2 - c.v * PV.k; pvClamp(); } return true; }
+  function pvDraw() { cancelAnimationFrame(PV.raf); PV.raf = requestAnimationFrame(() => { if (!cal || !pvSize()) return; const cv = q('calCv'), g = cv.getContext('2d'), r = cv.width / PV.W, im = q('calImg');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.setTransform(r * PV.k, 0, 0, r * PV.k, r * PV.x, r * PV.y);
+      if (im.complete && im.naturalWidth) g.drawImage(im, 0, 0, cal.w, cal.h); drawCalMarks(); }); }
+  function pvZoom(f, sx, sy) { if (!cal) return; const k0 = PV.k; PV.k *= f; const b = pvBase(); PV.k = Math.max(b, Math.min(Math.max(12, b * 8), PV.k)); PV.x = sx - (sx - PV.x) * PV.k / k0; PV.y = sy - (sy - PV.y) * PV.k / k0; pvClamp(); pvDraw(); }
+  const calZoom = f => { const p = cal && cal.pts['i' + calN()]; let sx = PV.W / 2, sy = PV.H / 2; /* － ＋ : autour du point s'il est à l'écran */
+    if (p) { const a = PV.x + p.u * PV.k, b = PV.y + p.v * PV.k; if (a > 0 && a < PV.W && b > 0 && b < PV.H) { sx = a; sy = b; } } pvZoom(f, sx, sy); };
+  function showCalImg() { const n = calN();
+    q('calText').innerHTML = `<b>Point ${n} / 2 sur la photo</b> : touche un détail bien net et facile à retrouver sur la carte (angle de bâtiment, croisement, coin de piste…)${n === 2 ? ', <b>loin du premier</b>' : ''}. Pince pour zoomer, fais glisser le point pour l'ajuster, puis «\u00a0Valider\u00a0».`;
+    const im = q('calImg'); if (!calUrl) { calUrl = URL.createObjectURL(cal.blob); im.onload = pvDraw; im.src = calUrl; }
+    q('calBack').classList.toggle('hidden', n === 1); q('calBox').classList.remove('hidden'); PV.ptr.clear(); PV.g = null; PV.W = 0; pvSize();
+    const v = cal.view && cal.view[n]; if (v) { PV.k = v.k; PV.x = PV.W / 2 - v.u * v.k; PV.y = PV.H / 2 - v.v * v.k; pvClamp(); } /* retour sur la photo : même vue qu'avant */
+    calPts(); pvDraw(); }
+  function drawCalMarks() { const box = q('calScroll');
+    [1, 2].forEach(n => { const p = cal && cal.pts['i' + n]; let m = box.querySelector(`.calmark[data-n="${n}"]`); if (!p) { if (m) m.remove(); return; }
+      if (!m) { m = document.createElement('span'); m.className = 'calmark'; m.dataset.n = n; m.innerHTML = calSvg(n); box.appendChild(m); }
+      m.style.left = (PV.x + p.u * PV.k) + 'px'; m.style.top = (PV.y + p.v * PV.k) + 'px'; });
+    q('calNext').disabled = !(cal && cal.pts['i' + calN()]); }
+  /* un doigt : appui = poser le point, glisser le point = l'ajuster (il garde son écart au doigt, qui ne le cache pas), glisser ailleurs = déplacer
+     la photo ; deux doigts : zoomer. Le point à placer d'abord, l'autre reste ajustable. */
+  function pvWire() { const b = q('calScroll'), at = e => { const r = b.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const two = () => { const [a, c] = [...PV.ptr.values()]; return { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, d: Math.hypot(a.x - c.x, a.y - c.y) || 1 }; };
+    const put = (n, x, y) => { cal.pts['i' + n] = { u: Math.max(0, Math.min(cal.w, (x - PV.x) / PV.k)), v: Math.max(0, Math.min(cal.h, (y - PV.y) / PV.k)) }; };
+    b.addEventListener('pointerdown', e => { if (!cal || PV.ptr.size > 1) return; const p = at(e); try { b.setPointerCapture(e.pointerId); } catch (er) {} PV.ptr.set(e.pointerId, p);
+      if (PV.ptr.size === 2) { PV.g = { mode: 'pinch', last: two() }; return; }
+      const n0 = calN(), near = [n0, 3 - n0].map(n => { const m = cal.pts['i' + n]; return m && { n, dx: PV.x + m.u * PV.k - p.x, dy: PV.y + m.v * PV.k - p.y }; }).filter(o => o && Math.hypot(o.dx, o.dy) < 36).sort((o, r) => Math.hypot(o.dx, o.dy) - Math.hypot(r.dx, r.dy))[0];
+      PV.g = { mode: near ? 'pt' : 'pan', near, p0: p, last: p, moved: false }; });
+    b.addEventListener('pointermove', e => { if (!cal || !PV.g || !PV.ptr.has(e.pointerId)) return; const p = at(e), g = PV.g; PV.ptr.set(e.pointerId, p);
+      if (g.mode === 'pinch') { if (PV.ptr.size < 2) return; const t = two(); PV.x += t.x - g.last.x; PV.y += t.y - g.last.y; pvZoom(t.d / g.last.d, t.x, t.y); g.last = t; return; }
+      if (!g.moved && Math.hypot(p.x - g.p0.x, p.y - g.p0.y) < 6) return;
+      if (!g.moved) { g.moved = true; if (g.mode === 'pt') { g.near.dx -= p.x - g.p0.x; g.near.dy -= p.y - g.p0.y; } } /* pas de saut au départ */
+      if (g.mode === 'pt') put(g.near.n, p.x + g.near.dx, p.y + g.near.dy); else { PV.x += p.x - g.last.x; PV.y += p.y - g.last.y; pvClamp(); }
+      g.last = p; pvDraw(); });
+    const end = e => { if (!PV.ptr.delete(e.pointerId) || !cal || !PV.g) return; const g = PV.g;
+      if (g.mode === 'pinch') { const l = [...PV.ptr.values()][0]; PV.g = l ? { mode: 'pan', p0: l, last: l, moved: true } : null; return; }
+      PV.g = null; if (g.moved || e.type === 'pointercancel' || (g.near && g.near.n === calN() && Math.hypot(g.near.dx, g.near.dy) < 12)) return;
+      const u = (g.p0.x - PV.x) / PV.k, v = (g.p0.y - PV.y) / PV.k; if (u < 0 || v < 0 || u > cal.w || v > cal.h) return; put(calN(), g.p0.x, g.p0.y); pvDraw(); };
+    b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+    b.addEventListener('wheel', e => { if (!cal) return; e.preventDefault(); const p = at(e); pvZoom(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.012 : 0.003)), p.x, p.y); }, { passive: false });
+    window.addEventListener('resize', () => { if (cal && (cal.step === 1 || cal.step === 3)) pvDraw(); }); }
+  /* « Valider » sur la photo : on passe au même point sur la carte */
+  function calNext() { if (!cal || (cal.step !== 1 && cal.step !== 3)) return; const n = calN(), P = cal.pts; if (!P['i' + n]) return;
+    if (P.i1 && P.i2 && Math.hypot(P.i1.u - P.i2.u, P.i1.v - P.i2.v) < 0.03 * Math.max(cal.w, cal.h)) return toast('Les deux points sont trop proches sur la photo : éloigne-les');
+    calKeepView(); q('calBox').classList.add('hidden'); cal.step++; calPts(); calBanner(); }
+  function calKeepView() { (cal.view = cal.view || {})[calN()] = { k: PV.k, u: (PV.W / 2 - PV.x) / PV.k, v: (PV.H / 2 - PV.y) / PV.k }; }
+  function calBack() { if (!cal || cal.step < 2 || cal.step > 4) return; if (cal.step === 3) { calKeepView(); q('calBox').classList.add('hidden'); cal.step = 2; calPts(); calBanner(); return; } cal.step--; setBanner(null); showCalImg(); }
+
+  // ---- les points sur la carte : on les glisse directement, sans appui long (les autres objets de la carte ne répondent pas pendant le calage) ----
+  const CM = {};
+  function calPts() { const on = !!cal && (cal.step === 2 || cal.step >= 4); map.getContainer().classList.toggle('calmode', on);
+    document.body.classList.toggle('calchk', !!cal && cal.step === 5); /* vérification : les consignes de l'appli (« Pas de vent »…) cacheraient les points */
+    [1, 2].forEach(n => { const ll = on && cal.pts['m' + n]; if (!ll) { if (CM[n]) { CM[n].remove(); delete CM[n]; } return; }
+      if (CM[n]) CM[n].setLatLng([ll.lat, ll.lng]); else CM[n] = calMarker(n, ll); }); }
+  function calMarker(n, ll) {
+    const m = L.marker([ll.lat, ll.lng], { interactive: false, keyboard: false, zIndexOffset: 5000, icon: L.divIcon({ className: 'calpt', iconSize: [64, 64], iconAnchor: [32, 32], html: calSvg(n) }) }).addTo(map), el = m.getElement();
+    let d = null; const pos = e => { const r = map.getContainer().getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const other = e => { if (d && e.pointerId !== d.id) stop(); }, stop = () => { d = null; document.removeEventListener('pointerdown', other, true); }; /* 2e doigt : on zoome la carte, le point s'arrête là */
+    el.addEventListener('pointerdown', e => { if (!e.isPrimary || !cal) return; e.stopPropagation(); const p = pos(e), c = map.latLngToContainerPoint(m.getLatLng()); d = { id: e.pointerId, dx: c.x - p.x, dy: c.y - p.y };
+      try { el.setPointerCapture(e.pointerId); } catch (er) {} document.addEventListener('pointerdown', other, true); });
+    el.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id || !cal) return; const p = pos(e), q1 = map.containerPointToLatLng([p.x + d.dx, p.y + d.dy]), nl = { lat: q1.lat, lng: q1.lng }, o = cal.pts['m' + (3 - n)];
+      if (cal.step === 5 && o && map.distance([o.lat, o.lng], [nl.lat, nl.lng]) < 15) return; /* points confondus : la photo n'aurait plus de taille */
+      cal.pts['m' + n] = nl; m.setLatLng(q1); if (cal.step === 5 && cal.ph) { cal.ph['ll' + n] = nl; const im = IMG.get('__cal'); if (im) posImg(im); } });
+    el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+    el.addEventListener('touchstart', e => { if (e.touches.length === 1) { e.stopPropagation(); e.preventDefault(); } }, { passive: false }); /* la carte ne bouge pas avec le point */
+    ['mousedown', 'click', 'dblclick', 'contextmenu'].forEach(t => el.addEventListener(t, e => e.stopPropagation()));
+    return m; }
   /* 26/12/2026 : consigne du point à toucher sur la carte, avec sa propre croix : elle annule le calage (celle de l'appli fermait seulement le texte,
      ou n'existait pas, et le calage prenait quand même l'appui suivant) */
-  function calBanner() { setBanner(`Touche maintenant le point ${cal.step === 2 ? 1 : 2} sur la carte (le même endroit que sur la photo).`);
+  function calBanner() { const n = calN(), set = !!cal.pts['m' + n];
+    setBanner(set ? `Point ${n} : zoome et fais-le glisser pour l'ajuster, puis valide.` : `Touche maintenant le point ${n} sur la carte (le même endroit que sur la photo).`);
     const b = q('banner'), c = document.createElement('button'); b.querySelectorAll('.bcancel').forEach(x => x.remove());
+    const r = document.createElement('div'); r.className = 'calbb'; const bt = (t, k, fn) => { const x = document.createElement('button'); x.textContent = t; x.className = k; x.onclick = e => { e.stopPropagation(); fn(); }; r.append(x); };
+    bt('◀ Photo', '', calBack); if (set) bt('Valider', 'ok', calMapOk); b.append(r);
     c.className = 'bcancel'; c.textContent = '✕'; c.title = 'Annuler le calage'; c.onclick = e => { e.stopPropagation(); endCal('Calage annulé'); }; b.classList.add('hasx'); b.append(c); }
   /* à chaque dessin : autre zone ouverte = calage annulé (la photo irait dans la mauvaise zone) ; consigne effacée par ↶ ou ↷ = remise */
   function calGuard() { if (!cal) return; if (cal.zone !== current.id) return endCal('Calage annulé');
     if ((cal.step === 2 || cal.step === 4) && q('banner').classList.contains('hidden')) calBanner(); }
-  function onMapClick(e) { if (!cal || (cal.step !== 2 && cal.step !== 4)) return false;
-    const n = cal.step === 2 ? 1 : 2; cal.pts['m' + n] = { lat: e.latlng.lat, lng: e.latlng.lng }; setBanner(null);
-    if (cal.step === 2) { cal.step = 3; showCalImg(); return true; }
-    const P = cal.pts; if (map.distance([P.m1.lat, P.m1.lng], [P.m2.lat, P.m2.lng]) < 15) { toast('Les deux points sont trop proches : recommence avec deux points plus éloignés'); cal.pts = {}; cal.step = 1; showCalImg(); return true; }
-    cal.ph = { w: cal.w, h: cal.h, u1: P.i1.u, v1: P.i1.v, ll1: P.m1, u2: P.i2.u, v2: P.i2.v, ll2: P.m2 };
+  /* appui sur la carte : pose le point attendu, ou l'y déplace ; rien n'est retenu avant « Valider ». Pendant la vérification, l'appui ne fait rien. */
+  function onMapClick(e) { if (!cal) return false; if (cal.step !== 2 && cal.step !== 4) return true;
+    cal.pts['m' + calN()] = { lat: e.latlng.lat, lng: e.latlng.lng }; calPts(); calBanner(); return true; }
+  function calMapOk() { if (!cal || !cal.pts['m' + calN()]) return; const P = cal.pts;
+    if (cal.step === 2) { cal.step = 3; setBanner(null); showCalImg(); return; }
+    if (map.distance([P.m1.lat, P.m1.lng], [P.m2.lat, P.m2.lng]) < 15) return toast('Les deux points sont trop proches sur la carte : éloigne-les');
+    setBanner(null); showCheck(); }
+  /* photo posée sur la carte, points 1 et 2 déplaçables */
+  function showCheck() { const P = cal.pts; cal.ph = { w: cal.w, h: cal.h, u1: P.i1.u, v1: P.i1.v, ll1: P.m1, u2: P.i2.u, v2: P.i2.v, ll2: P.m2 };
     const cur = bgPick().a; cal.under = cur && !(cal.editId && cur === 'p:' + cal.editId) ? cur : (bgSources().find(k => k !== 'p:' + cal.editId) || null);
-    cal.step = 5; chkFill(); chkBar.classList.remove('hidden'); applyBg();
-    try { map.fitBounds(L.latLngBounds(corners(cal.ph).map(ll => [ll.lat, ll.lng])), { paddingTopLeft: [70, 120], paddingBottomRight: [20, chkBar.offsetHeight + 30] }); } catch (err) {}
-    return true; }
+    cal.step = 5; chkFill(); chkBar.classList.remove('hidden'); applyBg(); calPts();
+    try { map.fitBounds(L.latLngBounds(corners(cal.ph).map(ll => [ll.lat, ll.lng])), { paddingTopLeft: innerHeight < 500 ? [190, 60] : [100, 120], paddingBottomRight: [innerHeight < 500 ? 70 : 20, chkBar.offsetHeight + 30] }); } catch (err) {} }
   function endCal(msg) { q('calBox').classList.add('hidden'); try { setBanner(null); } catch (e) {} chkBar.classList.add('hidden');
-    if (calUrl) { URL.revokeObjectURL(calUrl); calUrl = null; } if (msg && cal) toast(msg); cal = null; try { measPause(false); } catch (e) {} q('calImg').dataset.z = 1; q('calImg').style.width = '100%'; applyBg(); try { redraw(); } catch (e) {} }
+    if (calUrl) { URL.revokeObjectURL(calUrl); calUrl = null; } if (msg && cal) toast(msg); cal = null; calPts(); try { measPause(false); } catch (e) {} applyBg(); try { redraw(); } catch (e) {} }
   /* barre de vérification : la photo posée en transparence sur la carte choisie dessous */
   const chkBar = document.createElement('div'); chkBar.id = 'calChk'; chkBar.className = 'hidden';
-  chkBar.innerHTML = '<b>Vérifie le calage</b><small>La photo est posée sur la carte, en transparence : les détails doivent se superposer.</small>'
+  chkBar.innerHTML = '<b>Vérifie le calage</b><small>La photo est posée sur la carte, en transparence : les détails doivent se superposer. Sinon, zoome et fais glisser le point 1 ou 2 : la photo suit.</small>'
     + '<label>Transparence de la photo <input type="range" id="ccOp" min="10" max="100" step="5"></label>'
     + '<label>Carte dessous <select id="ccUnder"></select></label>'
     + '<div class="ccb"><button id="ccRedo">Recommencer</button><button id="ccCancel">Annuler</button><button id="ccOk" class="primary">Valider</button></div>';
@@ -206,7 +289,7 @@
     if (cal && cal.under) s.value = cal.under; }
   q('ccOp').addEventListener('input', e => { if (!cal) return; cal.op = Math.max(0.1, Math.min(1, (+e.target.value) / 100)); IMG.forEach(o => { if (o.cal) o.img.style.opacity = String(cal.op); }); });
   q('ccUnder').addEventListener('change', e => { if (!cal) return; cal.under = e.target.value; applyBg(); });
-  q('ccRedo').addEventListener('click', () => { if (!cal) return; cal.pts = {}; cal.step = 1; cal.ph = null; chkBar.classList.add('hidden'); applyBg(); showCalImg(); });
+  q('ccRedo').addEventListener('click', () => { if (!cal) return; cal.pts = {}; cal.view = null; cal.step = 1; cal.ph = null; chkBar.classList.add('hidden'); applyBg(); showCalImg(); });
   q('ccCancel').addEventListener('click', () => endCal('Calage annulé'));
   q('ccOk').addEventListener('click', async () => { if (!cal || cal.step !== 5) return; const c = cal;
     const nm = await ask('Nom de cette photo ? Elle apparaîtra sous ce nom dans la liste des fonds de carte.', c.name || 'Photo'); if (nm == null) return; const name = String(nm).trim() || 'Photo';
@@ -302,7 +385,9 @@
     const mb = q('bgMixBtn'); if (mb) mb.addEventListener('click', mixBtn);
     const gr = q('bgGeoref'), pf = q('photoFile'); if (gr && pf) gr.addEventListener('click', async () => { if (!current.id && typeof askZoneName === 'function' && !(await askZoneName())) return; pf.value = ''; pf.click(); });
     if (pf) pf.addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) importFile(f); });
-    q('calImg').addEventListener('click', onImgTap); q('calCancel').addEventListener('click', () => endCal('Calage annulé'));
+    { const cv = document.createElement('canvas'); cv.id = 'calCv'; q('calScroll').append(cv); const row = q('calCancel').parentNode, mk = (id, t, k, fn) => { const b = document.createElement('button'); b.id = id; b.textContent = t; b.className = k; b.addEventListener('click', fn); return b; };
+      row.insertBefore(mk('calBack', '◀ Carte', 'hidden', calBack), q('calCancel')); row.append(mk('calNext', 'Valider', 'primary', calNext)); pvWire(); }
+    q('calCancel').addEventListener('click', () => endCal('Calage annulé'));
     q('calZin').addEventListener('click', () => calZoom(2)); q('calZout').addEventListener('click', () => calZoom(0.5));
     const pu = q('p_bgUnder'); if (pu) { pu.value = underPref(); pu.addEventListener('change', e => { const v = isNetSrc(e.target.value) ? e.target.value : 'esri';
       if (hasPrm() && 'bgUnder' in prm) { prm.bgUnder = v; try { saveProfile(); } catch (er) {} } else store.set(APP_ID + '.bgUnder', v); applyBg(); }); } }
