@@ -79,8 +79,8 @@
     const mem = {}, failed = {};
     const calWind = () => typeof Calib !== 'undefined' && Calib.mode === 'wind'; /* étalonnage en cours, à l'étape du vent (calib.js) */
     const toast2 = t => { try { if (typeof toast === 'function') toast(t); } catch (e) {} };
-    let when = nowWhen(), busy = false, userSet = false; // userSet : heure choisie à la main (sinon on suit l'heure actuelle)
-    let pick = null, busyPick = false; // point choisi sur la carte pour le tableau (windpick.js, 21 nov. 2026) ; la zone reste la référence des calculs
+    let when = nowWhen(), busy = null, userSet = false; // userSet : heure choisie à la main (sinon on suit l'heure actuelle)
+    let pick = null, busyPick = false, againPick = false; // point choisi sur la carte pour le tableau (windpick.js, 21 nov. 2026) ; la zone reste la référence des calculs
     const showZ = () => pick ? { id: '__pick', lat: pick.lat, lng: pick.lng } : opts.where();
     const key = (zid, date) => `${opts.app}.wx.${zid || 'tmp'}.${date}`;
     const cached = (zid, date) => { const k = key(zid, date); return mem[k] || (mem[k] = lsGet(k)); };
@@ -91,12 +91,14 @@
       const src = source(date), ec = source('9999-12-31'), tries = [[src, false], [src, true]].concat(src.kind === 'mf' ? [[ec, false]] : []);
       let r = null, js = null, used = src;
       for (const [s2, minimal] of tries) {
-        try { r = await fetch(url(z.lat, z.lng, date, s2, minimal)); if (r.ok) { js = await r.json(); used = s2; break; } } catch (e) { r = null; if (navigator.onLine === false) break; }
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 20000); /* 28/12/2026 : réseau figé, abandon après 20 s (avant : attente sans fin) */
+        try { r = await fetch(url(z.lat, z.lng, date, s2, minimal), { signal: ac.signal }); if (r.ok) { js = await r.json(); used = s2; break; } } catch (e) { r = null; if (navigator.onLine === false || ac.signal.aborted) break; } finally { clearTimeout(tm); }
       }
       if (!js || !js.hourly) throw new Error('réseau');
       const rec = { date, fetched: Date.now(), model: used.name, elev: js.elevation, hourly: js.hourly, lat: z.lat, lng: z.lng, rh: Object.keys(js.hourly).some(k => /^relative_humidity/.test(k)) };
       const k = key(z.id, date); mem[k] = rec; lsSet(k, rec);
-      try { Object.keys(localStorage).filter(x => x.startsWith(`${opts.app}.wx.${z.id || 'tmp'}.`)).sort().slice(0, -4).forEach(x => { lsDel(x); delete mem[x]; }); } catch (e) {}
+      /* 28/12/2026 : jamais le jour qu'on vient de télécharger ni aujourd'hui (regarder plusieurs jours à l'avance effaçait la prévision du jour) */
+      try { const keep = [k, key(z.id, nowWhen().slice(0, 10))]; Object.keys(localStorage).filter(x => x.startsWith(`${opts.app}.wx.${z.id || 'tmp'}.`) && !keep.includes(x)).sort().slice(0, -3).forEach(x => { lsDel(x); delete mem[x]; }); } catch (e) {}
       return rec;
     }
     // Prévision du jour de `when` pour la zone : téléchargée si absente, vieille de plus d'1 h ou pour un autre endroit
@@ -105,20 +107,23 @@
       const date = when.slice(0, 10), have = cached(z.id, date);
       const moved = have && typeof have.lat === 'number' && (Math.abs(have.lat - z.lat) > 0.02 || Math.abs(have.lng - z.lng) > 0.02);
       if (have && !force && !moved && Date.now() - have.fetched < 3600e3 && have.rh !== undefined) return have; // prévision d'avant l'humidité (rh absent) : on la retélécharge
-      if (busy) return have; busy = true; if ($('t_info')) $('t_info').textContent = 'Téléchargement de la prévision…';
-      try { const r = await fetchDay(z, date); delete failed[date]; return r; }
-      catch (e) { failed[date] = true; return have; }
-      finally { busy = false; render(); if (opts.onChange) opts.onChange(); }
+      /* 28/12/2026 : zone ou jour changé pendant un téléchargement → on attend sa fin, puis on demande la bonne prévision (avant : jamais demandée) */
+      const what = `${key(z.id, date)}|${z.lat.toFixed(3)}|${z.lng.toFixed(3)}`;
+      if (busy) { if (busy.what === what) return busy.p; await busy.p; return ensure(false); }
+      if ($('t_info')) $('t_info').textContent = 'Téléchargement de la prévision…';
+      const p = (async () => { try { const r = await fetchDay(z, date); delete failed[date]; return r; } catch (e) { failed[date] = true; return have; } })();
+      busy = { what, p };
+      try { return await p; } finally { busy = null; render(); if (opts.onChange) opts.onChange(); }
     }
     const rec = () => { const z = opts.where(); return z ? cached(z.id, when.slice(0, 10)) : null; };
-    const recShow = () => { const z = showZ(); return z ? cached(z.id, when.slice(0, 10)) : null; };
+    const recShow = () => { const z = showZ(), r = z ? cached(z.id, when.slice(0, 10)) : null; return pick && r && (Math.abs(r.lat - z.lat) > 0.0005 || Math.abs(r.lng - z.lng) > 0.0005) ? null : r; }; /* 28/12/2026 : jamais les vents du point choisi d'avant */
     async function ensurePick(force) { /* prévision du point choisi (même règle que la zone : 1 h, ou point déplacé) */
       if (!pick) return null; const z = showZ(), date = when.slice(0, 10), have = cached(z.id, date);
       const moved = have && (Math.abs(have.lat - z.lat) > 0.0005 || Math.abs(have.lng - z.lng) > 0.0005);
       if (have && !force && !moved && Date.now() - have.fetched < 3600e3) return have;
-      if (busyPick) return have; busyPick = true; if ($('t_info')) $('t_info').textContent = 'Téléchargement de la prévision du point…';
+      if (busyPick) { againPick = true; return have; } busyPick = true; if ($('t_info')) $('t_info').textContent = 'Téléchargement de la prévision du point…';
       try { const r = await fetchDay(z, date); delete failed['pick' + date]; return r; } catch (e) { failed['pick' + date] = true; return have; }
-      finally { busyPick = false; render(); }
+      finally { busyPick = false; render(); if (againPick) { againPick = false; ensurePick(false); } }
     }
     const ensurePanel = force => { const a = ensure(force); if (pick) ensurePick(force); return a; };
     const prof = () => profile(rec(), when);
@@ -155,11 +160,9 @@
     $('t_now').addEventListener('click', () => { when = nowWhen(); userSet = false; render(); if (opts.onChange) opts.onChange(); ensurePanel(true); });
     $('t_date').addEventListener('change', e => { if (e.target.value) setWhen(e.target.value + when.slice(10)); });
     $('t_hour').addEventListener('change', e => setWhen(when.slice(0, 11) + e.target.value + ':00'));
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') return;
-      if (!userSet && nowWhen() !== when) { when = nowWhen(); render(); if (opts.onChange) opts.onChange(); }
-      ensure(false);
-    });
+    const follow = () => { if (userSet || nowWhen() === when) return false; when = nowWhen(); render(); if (opts.onChange) opts.onChange(); return true; };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; follow(); ensure(false); });
+    setInterval(() => { if (document.visibilityState === 'visible' && !calWind() && follow()) ensure(false); }, 30000); /* 28/12/2026 : appli laissée à l'écran au changement d'heure : elle suit aussi */
     return {
       open, close, isOpen, render, ensure, setPoint,
       get when() { return when; }, fmtWhen,

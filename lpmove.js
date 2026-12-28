@@ -82,3 +82,21 @@ const LPMove = (() => {
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', later); window.visualViewport.addEventListener('scroll', later); }
   document.addEventListener('focusout', later); window.addEventListener('orientationchange', later); document.addEventListener('visibilitychange', () => { if (!document.hidden) later(); });
 })();
+
+/* Échelle de la carte (en bas à gauche) — 28/12/2026 (vu sur l'iPhone simulé, dans Safari) : quand le texte des sources passe sur
+   deux lignes (lignes électriques, OpenTopoMap), il recouvrait l'échelle. Elle remonte juste au-dessus, seulement s'ils se touchent. */
+(function () {
+  const start = () => {
+    const c = document.getElementById('map'), at = c && c.querySelector('.leaflet-control-attribution'), sc = c && c.querySelector('.leaflet-control-scale');
+    if (!at || !sc || !window.ResizeObserver) return;
+    let up = 0;
+    const fit = () => {
+      const a = at.getBoundingClientRect(), s = sc.getBoundingClientRect(), bottom = s.bottom + up; /* bas de l'échelle à sa place normale */
+      const v = a.height && s.width && a.left < s.right + 4 && bottom > a.top - 2 ? Math.ceil(bottom - a.top + 4) : 0;
+      if (v !== up) { up = v; sc.style.transform = v ? `translateY(-${v}px)` : ''; }
+    };
+    const ro = new ResizeObserver(fit); [at, sc, c].forEach(e => ro.observe(e)); fit();
+    window.addEventListener('resize', () => setTimeout(fit, 300));
+  };
+  if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+})();

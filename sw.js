@@ -1,5 +1,5 @@
 // Service worker : appli disponible hors-ligne + images satellite en cache.
-const APP_CACHE = 'pa-app-v1.28.1';
+const APP_CACHE = 'pa-app-v1.28.2';
 const TILE_CACHE = 'pa-tiles-v1';
 const APP_FILES = ['./', 'index.html', 'style.css', 'geo.js', 'undo.js', 'calib.js', 'barb.js', 'clubs.js', 'wmm.js', 'wind.js', 'lpmove.js', 'app.js', 'mypos.js', 'showmenu.js', 'terrain.js', 'tiles.js', 'bgfiles.js', 'fonds.js', 'windpick.js', 'pdfview.js', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'vendor/leaflet.js', 'vendor/leaflet-rotate.js', 'vendor/leaflet.css', 'vendor/jspdf.umd.min.js',
@@ -34,6 +34,7 @@ self.addEventListener('fetch', e => {
     // cache: 'no-cache' : on revalide toujours auprès du serveur (GitHub Pages met 10 min de cache navigateur)
     const net = Promise.race([fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }), new Promise((_, rej) => setTimeout(() => rej(new Error('lent')), 3500))]);
     e.respondWith(net.then(r => {
+      if (!r.ok) return caches.match(e.request, { ignoreSearch: true }).then(h => h || r); /* erreur passagère du serveur : la bonne copie du cache, et on ne l'écrase pas */
       const copy = r.clone(); caches.open(APP_CACHE).then(c => c.put(e.request, copy));
       return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));

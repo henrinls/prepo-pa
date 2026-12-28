@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.28.1';
+const VERSION = '1.28.2';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -104,8 +104,8 @@ const n360 = h => ((h % 360) + 360) % 360;
 function netWind() { return Wind ? Wind.surface() : null; }
 function windNow() {
   const n = netWind(), fd = typeof current.forceDir === 'number', fs = typeof current.forceSpd === 'number';
-  const dir = fd ? current.forceDir : (n ? n.dir : null), spd = fs ? current.forceSpd : (n ? n.spd : 0);
-  return dir == null ? null : { dir: n360(dir), spd: Math.max(0, spd || 0) };
+  const dir = fd ? current.forceDir : (n ? n.dir : null), spd = fs ? current.forceSpd : (n ? n.spd : null);
+  return dir == null || spd == null ? null : { dir: n360(dir), spd: Math.max(0, spd || 0) };
 }
 function isForced() { return typeof current.forceDir === 'number' || typeof current.forceSpd === 'number'; }
 function hasWind() { return !!windNow(); }
@@ -124,7 +124,7 @@ function prepoAt(v) { // prépo pour un vent de v m/s, interpolée en ligne droi
 }
 function figure() {
   if (!hasTarget() || !hasWind()) return null;
-  const p = current.params, half = Math.max(1, +p.sector || 30) / 2;
+  const p = current.params, half = Math.min(170, Math.max(1, +p.sector || 30)) / 2; /* 170° au plus : à 180° la largeur devient infinie */
   const cur = prepoAt(windSpd());
   const R = ROSE_R; // le secteur est toujours une part de la rosace (100 m)
   const W = finalHeading(), back = W + 180;
@@ -133,8 +133,9 @@ function figure() {
     const r = (back + a) * Math.PI / 180;
     arc.push(Geo.fromLocal(current.target, { x: R * Math.sin(r), y: R * Math.cos(r) }));
   }
-  const vm = Math.max(1, Math.round(+p.vmax || 7));
-  const path = []; for (let v = 0; v <= vm; v++) path.push(Object.assign({ wind: v }, prepoAt(v)));
+  const vm = Math.max(0.1, +p.vmax || 7); /* 28/12/2026 : le chemin finit au vent max exact, même avec une décimale */
+  const path = []; for (let v = 0; v < vm - 1e-6; v++) path.push(Object.assign({ wind: v }, prepoAt(v)));
+  path.push(Object.assign({ wind: vm }, prepoAt(vm)));
   // Prépo = segment perpendiculaire à l'axe du vent, centré sur la prépo, long comme la largeur du secteur à zoneFrac × distance de la prépo
   const hl = Math.max(0, +p.zoneFrac || 0) * cur.dist * Math.tan(half * Math.PI / 180), wr = W * Math.PI / 180, rt = { x: Math.cos(wr), y: -Math.sin(wr) };
   const seg = hl > 0.5 ? [Geo.fromLocal(current.target, { x: cur.v.x + rt.x * hl, y: cur.v.y + rt.y * hl }), Geo.fromLocal(current.target, { x: cur.v.x - rt.x * hl, y: cur.v.y - rt.y * hl })] : null;
@@ -229,10 +230,10 @@ function draw() {
       L.polyline(pl, { color: '#000', weight: 3.5, opacity: .45, interactive: false }).addTo(fig);
       L.polyline(pl, { color: C_PATH, weight: 1.6, interactive: false }).addTo(fig);
       const step = pathLabelStep(f);
-      f.path.forEach(q => {
+      f.path.forEach((q, i) => {
         L.circleMarker(LL(q.ll), { radius: 2.5, color: '#111', weight: 1, fillColor: C_PATH, fillOpacity: 1, interactive: false }).addTo(fig);
-        if (q.wind % step === 0 || q.wind === f.path.length - 1)
-          L.marker(LL(q.ll), { interactive: false, icon: L.divIcon({ className: 'plabel', iconSize: [0, 0], html: `<span>${q.wind}</span>` }) }).addTo(grads);
+        if (q.wind % step === 0 || i === f.path.length - 1)
+          L.marker(LL(q.ll), { interactive: false, icon: L.divIcon({ className: 'plabel', iconSize: [0, 0], html: `<span>${fmt1(q.wind)}</span>` }) }).addTo(grads);
       });
     }
     // Prépo du vent saisi (segment, ou point si fraction 0) + sa hauteur
@@ -501,7 +502,9 @@ function placeMarkers() {
       m = repMarkers[r.id] = L.marker(LL(r), { icon: repIcon(r, labs), zIndexOffset: 900 }).addTo(map);
       longPressDrag(m, ll => { const q = current.reperes.find(x => x.id === r.id); if (q) { q.lat = ll.lat; q.lng = ll.lng; setRepLabel(m, q); renderReperes(); } },
         () => { persist(); redraw(); });
-      m.on('click', () => { if (Date.now() < suppressClickUntil || placing || meas.active) return; editRepere(r.id); });
+      m.on('click', () => { if (Date.now() < suppressClickUntil) return;
+        if (placing || (typeof WindPick !== 'undefined' && WindPick.isActive()) || (typeof Calib !== 'undefined' && Calib.isActive())) { map.fire('click', { latlng: m.getLatLng() }); return; } /* 28/12/2026 : pose, choix du point des vents, étalonnage : l'appui vaut pour la carte */
+        if (!meas.active) editRepere(r.id); });
     } else if (!isDragging(m)) { m.setLatLng(LL(r)); setRepLabel(m, r, labs); }
   });
   renderReperes(labs);
@@ -575,7 +578,8 @@ function addRepere(p, card) {
 function setTarget(p) {
   current.target = p; persist(); redraw();
   toast('Cible placée. Appui long dessus pour la déplacer.');
-  Wind.ensure(false).then(() => { if (hasWind()) fitFigure(); else { Wind.open(); toast('Pas de prévision (réseau ?) : force le vent dans ce panneau.'); } });
+  const z0 = current.id;
+  Wind.ensure(false).then(() => { if (current.id !== z0 || !hasTarget()) return; if (hasWind()) fitFigure(); else { Wind.open(); toast('Pas de prévision (réseau ?) : force le vent dans ce panneau.'); } });
 }
 
 // Cadre la figure dans la partie libre de l'écran (hors barre du haut, boutons de gauche, zoom),
@@ -762,9 +766,9 @@ $('z_elev').addEventListener('change', e => { const raw = e.target.value.trim(),
 const numIn = el => parseFloat(String(el.value).replace(',', '.'));
 function syncForced() {
   const w = windNow(), n = netWind(), fd = typeof current.forceDir === 'number', fs = typeof current.forceSpd === 'number';
-  if (document.activeElement !== $('f_dir')) $('f_dir').value = w ? magOf(w.dir) : '';
-  if (document.activeElement !== $('f_spd')) $('f_spd').value = w ? fmt1(w.spd) : '';
-  $('f_state').innerHTML = fd && fs ? '<b class="warn">forcé (direction et force)</b>'
+  if (document.activeElement !== $('f_dir')) $('f_dir').value = w ? magOf(w.dir) : fd ? magOf(current.forceDir) : '';
+  if (document.activeElement !== $('f_spd')) $('f_spd').value = w ? fmt1(w.spd) : fs ? fmt1(current.forceSpd) : '';
+  $('f_state').innerHTML = !n && fd !== fs ? `<b class="warn">pas de prévision : indique aussi la ${fd ? 'force' : 'direction'}</b>` : fd && fs ? '<b class="warn">forcé (direction et force)</b>'
     : fd ? '<b class="warn">direction forcée</b>, force d\'Internet'
     : fs ? '<b class="warn">force forcée</b>, direction d\'Internet'
     : n ? `Internet : vent à 10 m, ${Wind.fmtWhen(Wind.when)}` : 'aucun : pas de prévision et rien de forcé';
@@ -795,7 +799,7 @@ function syncPlaceBtn() {
   $('qRepAdd').classList.toggle('on', open || repMenu); $('repAddPop').classList.toggle('hidden', !repMenu);
   if (repMenu) { // ◆, 📡 et rose des vents à droite du ＋◆, l'un sous l'autre
     const r = $('qRepAdd').getBoundingClientRect(), pop = $('repAddPop');
-    pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(r.top + r.height / 2 - 22)}px`;
+    pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(r.top + r.height / 2 - 22, innerHeight - pop.offsetHeight - 8)))}px`; /* 28/12/2026 : téléphone couché, la rose des vents sortait de l'écran */
   }
 }
 // ＋◆ des repères (26 nov. 2026, demandes d'Henri, v1.13.2) : un appui ouvre un menu de deux boutons :
@@ -826,7 +830,7 @@ function measPtNear(ll) { // point de mesure à moins de 22 px de l'endroit touc
   return best;
 }
 function placeBanner() { measPause(); if (typeof Undo !== 'undefined') Undo.later(); /* ouvrir, avancer ou fermer une pose est une action (undoMode) */ setBanner(!placing ? null : placing === 'T' ? 'Touche la carte pour placer la cible.' : repAddOpen ? (repCard ? `Points cardinaux : touche tes repères sur la carte (N, S, E ou O selon leur direction depuis la cible). ${cardMissing().length ? 'Manquent : ' + cardMissing().join(', ') : 'Les 4 sont déjà posés'}. ＋◆ pour finir.` : (meas.a ? 'Repères : touche la carte ou un point de la mesure, autant que tu veux.' : 'Repères : touche la carte, autant que tu veux.') + ' ＋◆ pour finir.') : 'Touche la carte pour placer le repère.', true);
-  if (placing === 'T') bannerBtns([{ t: '📡 Ma position', fn: () => gpsHere($('btnGpsT'), p => { placing = null; syncPlaceBtn(); placeBanner(); map.setView(LL(p), Math.max(map.getZoom(), 17)); setTarget(p); }) }]); }
+  if (placing === 'T') bannerBtns([{ t: '📡 Ma position', fn: () => gpsHere($('btnGpsT'), async p => { if (placing !== 'T' || !(await askZoneName()) || placing !== 'T') return false; placing = null; syncPlaceBtn(); placeBanner(); map.setView(LL(p), Math.max(map.getZoom(), 17)); setTarget(p); }) }]); }
 /* v1.17.0 (26 nov. 2026, Henri) : boutons dans le bandeau jaune (comme le pas à pas d'ISV) ; « ✓ … » en vert */
 function bannerBtns(btns) {
   const b = $('banner'); if (b.classList.contains('hidden')) return;
@@ -842,11 +846,12 @@ function bannerBtns(btns) {
 }));
 function gpsHere(btn, then) {
   if (!navigator.geolocation) return toast('Géolocalisation indisponible');
-  const old = btn.innerHTML; btn.textContent = btn.id === 'qRepGps' ? '…' : '📡 Position…'; btn.disabled = true;
-  navigator.geolocation.getCurrentPosition(pos => {
+  const old = btn.innerHTML, z0 = current.id; btn.textContent = btn.id === 'qRepGps' ? '…' : '📡 Position…'; btn.disabled = true;
+  navigator.geolocation.getCurrentPosition(async pos => {
     btn.innerHTML = old; btn.disabled = false;
     const acc = Math.round(pos.coords.accuracy || 0);
-    then({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+    if (current.id !== z0) return toast('Zone changée entre-temps : ta position n\'a pas été utilisée'); /* 28/12/2026 : elle remplaçait la cible de l'autre zone */
+    if ((await then({ lat: pos.coords.latitude, lng: pos.coords.longitude })) === false) return;
     if (acc) setTimeout(() => toast(`Position prise (précision GPS ± ${acc} m)`), 2900);
   }, () => { btn.innerHTML = old; btn.disabled = false; toast('Position refusée ou indisponible'); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
 }
@@ -1078,7 +1083,7 @@ function renderZones() {
       if (!(await ask(`Supprimer « ${z.name} » ?`))) return;
       zones = zones.filter(x => x.id !== z.id); store.set('pa.zones', zones); Fonds.dropZone(z); /* photos géoréférencées et fonds importés de la zone */
       if (current.id === z.id) { // la zone affichée disparaît : carte vide, au même endroit
-        current = newZone(map.getCenter()); applyProfile(current); current.zoom = map.getZoom();
+        leaveModes(); measSusp = null; stopMeasure(); current = newZone(map.getCenter()); applyProfile(current); current.zoom = map.getZoom();
         resetMarkers(); placing = null; persist(); fillInputs(); redraw();
       }
       renderZones();
@@ -1118,8 +1123,11 @@ function zoneReorder(li, handle) {
   };
   handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
 }
+/* 28/12/2026 : changer de zone ferme l'étalonnage et le choix du point des vents, faits pour la zone d'avant (l'étalonnage validé ensuite faussait la manœuvre de toutes les zones) */
+function leaveModes() { if (typeof Calib !== 'undefined' && Calib.isActive()) Calib.cancel(); if (typeof WindPick !== 'undefined') WindPick.reset(); }
 function loadZone(id) {
   const z = zones.find(x => x.id === id); if (!z) return;
+  leaveModes();
   current = upgrade(clone(z)); applyProfile(current);
   resetMarkers(); placing = null; setBanner(null); measSusp = null; stopMeasure();
   map.setBearing(current.bearing || 0);
@@ -1141,7 +1149,7 @@ async function askZoneName(msg) {
 async function startNewZone(center, zoom) {
   $('nzDlg').classList.add('hidden');
   const n = await ask('Nom de la nouvelle zone (ex. Bouloc) :', ''); if (!n) return;
-  current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
+  leaveModes(); current = newZone(center); applyProfile(current); current.zoom = zoom || 17;
   current.name = n; current.id = 'z' + Date.now(); current.updated = Date.now();
   zones.push(clone(current)); store.set('pa.zones', zones);
   resetMarkers(); measSusp = null; stopMeasure();
@@ -1156,24 +1164,29 @@ $('nzHere').addEventListener('click', () => {
   if (!navigator.geolocation) return toast('Géolocalisation indisponible');
   $('nzHere').textContent = '📍 Recherche de ta position…';
   navigator.geolocation.getCurrentPosition(pos => {
-    $('nzHere').textContent = '📍 Ma position';
+    $('nzHere').textContent = '📍 Ma position'; if ($('nzDlg').classList.contains('hidden')) return; /* 28/12/2026 : fenêtre fermée entre-temps */
     startNewZone({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 17);
   }, () => { $('nzHere').textContent = '📍 Ma position'; toast('Position refusée ou indisponible'); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 });
 
 // ---------- Recherche ----------
-function parseCoords(s) {
-  const d = s.replace(/,/g, ' ').trim().split(/\s+/);
-  if (d.length === 2 && d.every(x => /^-?\d+(\.\d+)?$/.test(x))) {
-    const lat = +d[0], lng = +d[1]; if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
-  }
-  const m = s.match(/(\d+)[°\s]+(\d+)['’\s]+([\d.]+)?["”\s]*([NS])[\s,]+(\d+)[°\s]+(\d+)['’\s]+([\d.]+)?["”\s]*([EWO])/i);
-  if (m) {
-    const lat = (+m[1] + m[2] / 60 + (+m[3] || 0) / 3600) * (/s/i.test(m[4]) ? -1 : 1);
-    const lng = (+m[5] + m[6] / 60 + (+m[7] || 0) / 3600) * (/[wo]/i.test(m[8]) ? -1 : 1);
-    return { lat, lng };
-  }
-  return null;
+/* 28/12/2026, même fonction dans les quatre applis carte : degrés décimaux, minutes décimales, secondes (", '' ou sans signe), MGRS si la
+   bibliothèque est là. Une partie du texte pas comprise → null, jamais une position devinée (avant : secondes ignorées, 950 m d'écart). */
+function parseCoords(s0) {
+  let s = String(s0 || '').trim(); if (!s) return null;
+  const ok = (lat, lng) => (isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? { lat, lng } : null;
+  const d = s.replace(/[,;]/g, ' ').trim().split(/\s+/);
+  if (d.length === 2 && d.every(x => /^-?\d+(\.\d+)?$/.test(x))) return ok(+d[0], +d[1]);
+  const mg = s.replace(/\s+/g, '').toUpperCase();
+  if (typeof mgrs !== 'undefined' && /^\d{1,2}[C-HJ-NP-X][A-HJ-NP-Z]{2}(\d\d){1,5}$/.test(mg)) { try { const q = mgrs.toPoint(mg); return ok(q[1], q[0]); } catch (e) { return null; } }
+  s = s.replace(/(\d),(\d)/g, '$1.$2').toUpperCase().replace(/W/g, 'O').replace(/''|’’|′′/g, '"');
+  const read = (num, val) => { const pre = /^[NSEO]/.test(s), re = new RegExp(pre ? '([NSEO])\\s*' + num : num + '\\s*([NSEO])', 'g'), parts = []; let bad = false;
+    const rest = s.replace(re, (...a) => { const g = a.slice(1, -2), h = pre ? g.shift() : g.pop(), v = val(g); if (v == null) bad = true; parts.push({ h, v }); return ' '; });
+    if (bad || parts.length !== 2 || /[^\s,;/-]/.test(rest)) return null;
+    const la = parts.find(q => /[NS]/.test(q.h)), lo = parts.find(q => /[EO]/.test(q.h));
+    return la && lo ? ok(la.v * (la.h === 'S' ? -1 : 1), lo.v * (lo.h === 'O' ? -1 : 1)) : null; };
+  return read('(\\d{1,3}(?:\\.\\d+)?)\\s*°?', g => +g[0])
+    || read("(\\d{1,3})\\s*[°\\s]\\s*(\\d{1,2}(?:\\.\\d+)?)\\s*['’′]?\\s*(?:(\\d{1,2}(?:\\.\\d+)?)\\s*[\"”″]?)?", g => (+g[1] < 60 && +(g[2] || 0) < 60 ? +g[0] + g[1] / 60 + (g[2] || 0) / 3600 : null));
 }
 async function doSearch() {
   const q = $('searchInput').value.trim(); if (!q) return;
@@ -1319,6 +1332,8 @@ function safeName(s) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace
 // Le haut de la page = l'axe de finale (sens de vol face au vent, vers la cible)
 function pdfUpBearing() { return finalHeading(); }
 
+/* 28/12/2026 : le fond se charge en plusieurs secondes ; si la zone change pendant ce temps, le PDF mélangeait les deux */
+function pdfSig() { return JSON.stringify(current, (q, v) => (['center', 'zoom', 'bearing', 'updated', 'vector', 'offline', 'elevAuto'].includes(q) ? undefined : v)); }
 async function renderPdfCanvas() {
   const pts = figurePoints();
   const CRS = L.CRS.EPSG3857;
@@ -1408,7 +1423,7 @@ async function renderPdfCanvas() {
     if (sh.path) { // chemin 0 → vent max : bouton 0→7, indépendant du bouton Prépo
       g.save(); g.beginPath(); fg.path.forEach((q, i) => { const c = toC(q.ll); i ? g.lineTo(c.x, c.y) : g.moveTo(c.x, c.y); });
       g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 5 * u; g.stroke(); g.strokeStyle = C_PATH; g.lineWidth = 2.6 * u; g.stroke(); g.restore();
-      fg.path.forEach(q => { const c = dot(q.ll, C_PATH, 3.2); shadowText(`${q.wind}`, c.x + 8 * u, c.y - 8 * u, C_PATH, 11); });
+      fg.path.forEach(q => { const c = dot(q.ll, C_PATH, 3.2); shadowText(fmt1(q.wind), c.x + 8 * u, c.y - 8 * u, C_PATH, 11); });
     }
     if (sh.prepo) {
       if (fg.seg) { // même dessin qu'à l'écran (segment + barres de bout, hauteur au-delà d'un bout), trait plus épais
@@ -1418,7 +1433,7 @@ async function renderPdfCanvas() {
         g.strokeStyle = C_PREPO; g.lineWidth = 3 * u; g.stroke(); g.restore();
         const txt = `${Math.round(fg.cur.h)} m`, rects = [], T = toC(current.target);
         rects.push({ l: T.x - 11 * u, r: T.x + 11 * u, t: T.y - 11 * u, b: T.y + 11 * u });
-        if (sh.path) fg.path.forEach(q => { const c = toC(q.ll), w = textW(`${q.wind}`, 11 * u); rects.push({ l: c.x + 8 * u, r: c.x + 8 * u + w, t: c.y - 15 * u, b: c.y - u }); });
+        if (sh.path) fg.path.forEach(q => { const c = toC(q.ll), w = textW(fmt1(q.wind), 11 * u); rects.push({ l: c.x + 8 * u, r: c.x + 8 * u + w, t: c.y - 15 * u, b: c.y - u }); });
         let roseR = 0;
         if (current.params.ticks !== false) {
           roseR = ROSE_R * pxPerM(current.target);
@@ -1496,7 +1511,7 @@ $('btnPdf').addEventListener('click', async () => {
   const b = $('btnPdf'); b.disabled = true; const old = b.textContent; b.textContent = 'Préparation du PDF…';
   try {
     await loadJsPdf();
-    const { canvas, landscape, fails } = await renderPdfCanvas();
+    const sig0 = pdfSig(), { canvas, landscape, fails } = await renderPdfCanvas(); if (pdfSig() !== sig0) { toast('Zone ou réglage changé pendant la préparation : PDF abandonné, relance-le'); return; }
     const doc = new window.jspdf.jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
     const wmm = landscape ? 297 : 210, hmm = landscape ? 210 : 297;
     doc.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', 0, 0, wmm, hmm);
@@ -1553,13 +1568,16 @@ $('btnImportZones').addEventListener('click', () => { $('importZonesFile').value
 $('btnImportProf').addEventListener('click', () => { $('importProfFile').value = ''; $('importProfFile').click(); });
 // Importer des zones : toujours une fusion, jamais d'écrasement. Une zone déjà présente (même zone) reste telle quelle.
 // Les zones importées prennent TA manœuvre. Pour repartir d'un fichier, effacer d'abord les zones puis importer.
+const APP_NAMES = { 'trace-isv': 'trace ISV', 'setup-psv': 'Setup PSV', 'prepo-pa': 'prépo PA', 'vecteur-largage': 'vecteur de largage' };
+function otherApp(d) { if (!d.app || d.app === 'prepo-pa') return false; toast(`Ce fichier vient d'une autre appli (${APP_NAMES[d.app] || d.app}) : rien n'est importé`); return true; } /* 28/12/2026 : ses zones entraient vides, puis disparaissaient */
 $('importZonesFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+  const d = await readJsonFile(e.target); if (!d || otherApp(d)) return;
   if (!Array.isArray(d.zones)) { toast(d.profile ? 'Ce fichier contient une manœuvre : importe-le depuis l\'onglet Manœuvre' : 'Fichier illisible'); return; }
   let added = 0, kept = 0;
-  d.zones.map(upgrade).forEach(z => {
+  d.zones.filter(z => z && typeof z === 'object' && z.center).map(upgrade).forEach(z => {
     if (!z.id) z.id = 'z' + Date.now() + Math.random().toString(36).slice(2, 6);
     if (zones.some(x => x.id === z.id)) { kept++; return; }
+    z.offline = null; if ((z.photos || []).length || (z.files || []).length) { z.photos = []; z.files = []; z.bg = null; } /* 28/12/2026 : images hors-ligne, photos calées et fonds importés ne sont pas dans le fichier */
     applyProfile(z); zones.push(z); added++;
   });
   store.set('pa.zones', zones); renderZones(); redraw();
@@ -1567,7 +1585,7 @@ $('importZonesFile').addEventListener('change', async e => {
 });
 // Importer une manœuvre : remplace ta manœuvre (on n'en a qu'une) ; les zones ne bougent pas.
 $('importProfFile').addEventListener('change', async e => {
-  const d = await readJsonFile(e.target); if (!d) return;
+  const d = await readJsonFile(e.target); if (!d || otherApp(d)) return;
   if (!d.profile || typeof d.profile !== 'object') { toast(Array.isArray(d.zones) ? 'Ce fichier contient des zones : importe-le depuis l\'onglet Zones' : 'Fichier illisible'); return; }
   PROFILE_KEYS.forEach(k => { if (d.profile[k] !== undefined) profile[k] = d.profile[k]; }); store.set('pa.profile', profile);
   zones.forEach(applyProfile); store.set('pa.zones', zones); applyProfile(current); persist(); fillInputs(); redraw();
@@ -1654,7 +1672,7 @@ Undo.init({ toast, mode: undoMode, hold: () => ['dialog', 'nzDlg', 'calChoose'].
     const off = current.offline;
     current = upgrade(Object.assign(o, { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing() })); if (off === undefined) delete current.offline; else current.offline = off;
     if (current.params) { PROFILE_KEYS.forEach(k => { if (k in current.params) profile[k] = current.params[k]; }); store.set('pa.profile', profile); zones.forEach(applyProfile); }
-    resetMarkers(); undoModeSet(m); setBanner(null); placeBanner(); fillInputs(); if (window.BGF) BGF.render(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist();
+    resetMarkers(); undoModeSet(m); setBanner(null); placeBanner(); fillInputs(); if (window.BGF) BGF.render(); /* Henri : ni onglet, ni fenêtre, ni zoom ne changent */ redraw(); persist(); renderZones(); /* après persist, qui met la liste à jour */
   } });
 
 /* ---------- v1.16.0 (Henri) : étalonner la manœuvre sur la carte (calib.js, commun avec Setup PSV) ----------
@@ -1680,7 +1698,7 @@ function applyCalib(r) {
   current.side = ss >= 0 ? 'D' : 'G';
   const R = x => Math.round(x);
   if (v < 0.05) { setManeuver('d0', R(d)); setManeuver('s0', R(s)); setManeuver('h0', R(h)); }
-  else { const k = vm / v, ex = (x0, x) => R(x0 + (x - x0) * k); setManeuver('dM', ex(+p.d0 || 0, d)); setManeuver('sM', ex(+p.s0 || 0, s)); setManeuver('hM', ex(+p.h0 || 0, h)); }
+  else { const k = vm / Math.min(v, vm) /* 28/12/2026 : au-dessus du vent max, la prépo est celle du vent max */, ex = (x0, x) => R(x0 + (x - x0) * k); setManeuver('dM', ex(+p.d0 || 0, d)); setManeuver('sM', ex(+p.s0 || 0, s)); setManeuver('hM', ex(+p.h0 || 0, h)); }
   store.set('pa.profile', profile); zones.forEach(applyProfile); store.set('pa.zones', zones);
   persist(); fillInputs(); redraw();
   toast(v < 0.05 ? `Prépo par vent nul : ${R(d)} m de profondeur, ${R(s)} m de déport, ${R(h)} m` : `Prépo à ${String(Math.round(v * 10) / 10).replace('.', ',')} m/s gardée ; vent max recalculé : ${p.dM} m · ${p.sM} m · ${p.hM} m`);

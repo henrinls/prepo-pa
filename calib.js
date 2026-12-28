@@ -116,7 +116,7 @@
     mks.push(m);
     const lp = root.longPressDrag; if (typeof lp === 'function') lp(m, ll => { pts[i] = { lat: ll.lat, lng: ll.lng }; m.setLatLng([ll.lat, ll.lng]); if (mode === 'wind') drawAxis(); }, () => { if (mode === 'wind') drawAxis(); rec(); setTimeout(refresh, 30); }, () => refresh());
   }
-  function magOfTrue(t) { return Math.round(n360(t - (o.decl ? o.decl() : 0))); }
+  function magOfTrue(t) { return Math.round(n360(t - (o.decl ? o.decl() : 0))) % 360; } /* 359,7° → 0, pas 360 */
   function trueOfMag(m) { return n360(m + (o.decl ? o.decl() : 0)); }
   function drawAxis() {
     const map = o.map, A = o.anchor(pts); if (!A) return;
@@ -174,6 +174,7 @@
     p.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { askAdd(+b.dataset.add); rec(); }));
     $('c_no').onclick = cancel;
     $('c_ok').onclick = () => {
+      const s0 = num($('c_spd')); if (isNaN(s0) || s0 < 0) { $('c_spd').focus(); if (root.toast) root.toast('Indique la force du vent (0 si vent nul)'); return; } /* 28/12/2026 : champ vidé = l'ancienne valeur servait sans rien dire */
       const h = o.height ? num($('c_h')) : null;
       if (o.height && (isNaN(h) || h < 0)) { $('c_h').focus(); return; }
       const extra = {}; /* champs en plus (v3.32.0 PSV : temps du saut) */

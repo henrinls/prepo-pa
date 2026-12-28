@@ -44,7 +44,7 @@ ul{list-style:none;padding:0;margin:0}
 .dot.big span{border-width:3px}
 .dot.handle span{background:rgba(255,255,255,.35)!important;border:2px solid #fff;box-shadow:0 0 0 1px #000}
 .glabel span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-size:12px;font-weight:700;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
-.leaflet-control-attribution{font-size:9px}
+.leaflet-control-attribution{font-size:9px;-webkit-text-size-adjust:100%;text-size-adjust:100%} /* 28/12/2026 : iPhone couché, Safari grossissait « Leaflet » */
 .leaflet-bottom.leaflet-left .leaflet-control-scale{margin-bottom:calc(6px + env(safe-area-inset-bottom))}
 button:disabled{opacity:.6}
 #quick{position:fixed;left:8px;top:calc(140px + env(safe-area-inset-top));max-height:calc(100% - 192px - env(safe-area-inset-top));display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;gap:7px;z-index:950}
@@ -224,3 +224,16 @@ button,input,select,label,a{touch-action:manipulation}
 #top .rightcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;pointer-events:none}#top .rbtns{display:flex;gap:8px}#top .rbtns>*{pointer-events:auto}
 @media (max-width:560px){#top .rbtns{flex-wrap:wrap;justify-content:flex-end;max-width:92px}#top .rightcol{position:absolute;right:10px;top:calc(30px + env(safe-area-inset-top))}#top #btnZones{max-width:calc(100vw - 124px)}}
 #quick .qsep{height:10px;flex:none}
+
+/* 28/12/2026 : écran bas (téléphone couché, petit iPhone) : la fenêtre des vents débordait, « Fermer » hors de l’écran. Tout y défile, « Fermer » reste en bas */
+@media (max-height:640px){#windsBox{overflow-y:auto;top:calc(8px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom))}#windsBox>*{flex:none}#windsBox .tw{flex:none;overflow:visible}
+#windsBox>.grid2:last-child{position:sticky;bottom:-10px;background:#121212;padding:6px 0 10px;margin-bottom:-10px;z-index:2}
+#windsBox .when{padding-right:38px}#windsBox .wx{position:sticky;top:0;right:auto;align-self:flex-end;margin:0 0 -34px}}
+@media (max-width:340px) and (min-height:641px){#windsBox .wx{right:-9px}}
+#windsBox .pickrow{margin-bottom:8px}
+#bgBox select{width:100%;padding:10px;border-radius:10px;background:#202020;color:#eee;border:1px solid #444;font-size:15px} /* 28/12/2026 : liste « Fond Internet autour » restée blanche */
+/* 28/12/2026 : écran de 320 px, la date et la colonne humidité de la fenêtre des vents étaient coupées */
+@media (max-width:340px){#windsBox .when{flex-wrap:wrap}#windsBox .when input[type=date]{flex:1 1 100%;order:-1}#windsBox .when select.hr{flex:1}#windsTable{font-size:10px}#windsTable th{font-size:9px}}
+/* 28/12/2026 : téléphone couché, l'encoche cachait le bord des fenêtres pleine largeur (onglet, débuts de ligne, ✕). Vu sur l'écran d'iPhone simulé */
+#sheet{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+#calBox,body #pdfView .pvbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}

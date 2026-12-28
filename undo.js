@@ -23,7 +23,7 @@
 const Undo = (() => {
   const IGNORE = ['center', 'zoom', 'bearing', 'updated', 'elevAuto'], MAX = 50, GROUP = 400, AFTER = 300;
   let cfg = null, stack = [], redoStack = [], lastFull = null, lastCmp = null, lastMode = 'null', lastKey = null, tRec = 0, tUndo = 0, busy = false, sc = null, scs = [], quiet = false;
-  let gest = 0, gRec = 0, nGest = 0, nField = 0, field = null, force = false, timer = 0, jr = [], nStep = 0; const fx = new Map();
+  let gest = 0, gRec = 0, nGest = 0, nField = 0, field = null, force = false, timer = 0, jr = [], nStep = 0, popped = null, gPop = 0; const fx = new Map();
   /* Gestes : lus en phase de capture, donc avant l'appli. Un champ de saisie garde le même geste tant qu'il a la main. */
   const typed = t => !!t && (t.tagName === 'TEXTAREA' || t.isContentEditable || (t.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|file)$/.test(t.type)));
   const newGest = () => { gest = ++nGest; }, inField = t => { if (field !== t) { field = t; nField++; } gest = 'f' + nField; };
@@ -38,7 +38,9 @@ const Undo = (() => {
   const modeStr = () => { if (!cfg.mode) return 'null'; if (cfg.hold && cfg.hold()) return lastMode; return JSON.stringify(cfg.mode() || null); };
   const pack = (o, m) => '{"o":' + JSON.stringify(o) + ',"m":' + m + ',"j":' + JSON.stringify(jr) + '}';
   const jrOf = s => { const i = s.lastIndexOf(',"j":'); return s.slice(i + 5, -1); };
-  function cmpStr(obj) { const ig = new Set(IGNORE.concat(cfg.ignore || [])); return JSON.stringify(obj, (k, v) => (ig.has(k) ? undefined : cfg.norm ? cfg.norm(k, v) : v)); }
+  /* valeurs par défaut posées par fonds.js après l'ouverture (photos vides, fond satellite) : pareil qu'absentes, sinon ↶ s'allumait sans action (28/12/2026) */
+  const isDef = (k, v) => v === null || (Array.isArray(v) && !v.length) || (k === 'bg' && !!v && v.a === 'esri' && !v.b);
+  function cmpStr(obj) { const ig = new Set(IGNORE.concat(cfg.ignore || [])); return JSON.stringify(obj, (k, v) => (ig.has(k) || isDef(k, v) ? undefined : cfg.norm ? cfg.norm(k, v) : v)); }
   function sync() {
     const b = document.getElementById('btnUndo'), r = document.getElementById('btnRedo');
     const n = sc ? sc.size() : stack.length, m = sc ? sc.redoSize() : redoStack.length;
@@ -49,16 +51,16 @@ const Undo = (() => {
     if (!cfg || busy) return;
     let st, m; try { st = cfg.state(); m = modeStr(); } catch (e) { return; } if (!st) return;
     const full = pack(st.obj, m), cmp = cmpStr(st.obj), now = Date.now();
-    if (st.key !== lastKey) { stack = []; redoStack = []; jr = []; fx.clear(); lastKey = st.key; lastFull = pack(st.obj, m); lastCmp = cmp; lastMode = m; tRec = now; gRec = gest; force = false; sync(); return; }
+    if (st.key !== lastKey) { popped = null; stack = []; redoStack = []; jr = []; fx.clear(); lastKey = st.key; lastFull = pack(st.obj, m); lastCmp = cmp; lastMode = m; tRec = now; gRec = gest; force = false; sync(); return; }
     const sameJr = jrOf(full) === jrOf(lastFull);
     if (cmp === lastCmp && m === lastMode && sameJr && !force) { lastFull = full; return; } /* seulement des valeurs recalculées : on garde la photo à jour, sans action */
     const merge = quiet || !force && (gest ? gest === gRec : (now - tRec < GROUP && stack.length) || now - tUndo < AFTER);
     if (!merge) {
       const top = stack[stack.length - 1]; let back = false;
       if (top && cmp === lastCmp && m !== lastMode && sameJr && !force && jrOf(top) === jrOf(full)) { const t = JSON.parse(top); back = JSON.stringify(t.m) === m && cmpStr(t.o) === cmp; } /* ouvert puis refermé sans rien faire */
-      if (back) stack.pop(); else { stack.push(lastFull); if (stack.length > MAX) stack.shift(); }
+      popped = null; if (back) { popped = stack.pop(); gPop = gest; } else { stack.push(lastFull); if (stack.length > MAX) stack.shift(); }
       redoStack = []; /* nouvelle action : plus rien à rétablir */
-    }
+    } else if (popped && !quiet && gPop === gest) { stack.push(popped); popped = null; } /* le même geste ferme la pose, puis pose le point : l'action compte (28/12/2026) */
     lastFull = full; lastCmp = cmp; lastMode = m; tRec = now; gRec = gest; force = false; sync();
   }
   /* le travail en cours a changé (pose, tracé, mesure) : photo juste après, quand l'appli a fini ce geste */
@@ -73,7 +75,7 @@ const Undo = (() => {
     if (!cfg) return; let m; try { m = modeStr(); } catch (e) { return; } if (m !== lastMode) { newGest(); record(); }
   }
   function apply(s, msg) {
-    busy = true; clearTimeout(timer); timer = 0; force = false;
+    busy = true; popped = null; clearTimeout(timer); timer = 0; force = false;
     try { const t = JSON.parse(s), J = t.j || [], run = (id, k) => { try { fx.get(id)[k](); } catch (e) { console.error(e); } }; let c = 0; while (c < jr.length && c < J.length && jr[c] === J[c]) c++;
       for (let i = jr.length - 1; i >= c; i--) run(jr[i], 'un'); for (let i = c; i < J.length; i++) run(J[i], 're'); jr = J;
       cfg.restore(t.o, t.m); } catch (e) { console.error(e); }
