@@ -13,6 +13,9 @@ const LPMove = (() => {
 #lpBar{position:fixed;z-index:3000;left:50%;transform:translateX(-50%);top:calc(86px + env(safe-area-inset-top));background:#ffd400;color:#111;font-weight:600;padding:8px 12px;border-radius:10px;max-width:92vw;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.5)}
 #lpBar{padding-right:34px}body.lpPick #banner,body.lpPick #bannerInfo{display:none!important}#lpBar button{position:absolute;top:4px;right:5px;margin:0;width:24px;height:24px;padding:0;border:none;background:transparent;color:#111;font-size:17px;font-weight:700;line-height:24px;border-radius:50%}`; /* 22 nov. 2026 (Henri) : croix en haut à droite au lieu du gros « ✕ Annuler » */
   document.head.appendChild(css);
+  /* 28/12/2026 (Henri) : haut des boutons du haut (--haut de style.css) ; aucun menu au-dessus, l'iPhone y floute l'écran */
+  function hautMin() { let d = hautMin.el; if (!d) { d = hautMin.el = document.createElement('div'); d.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:var(--haut,30px)'; document.body.append(d); } return parseFloat(getComputedStyle(d).paddingTop) || 0; }
+  window.hautMin = hautMin;
   function close() { if (menu) { menu.remove(); menu = null; document.removeEventListener('pointerdown', outside, true); } }
   function outside(e) { if (menu && !menu.contains(e.target)) close(); }
   function open(x, y, items) {
@@ -22,12 +25,12 @@ const LPMove = (() => {
       const b = document.createElement('button'); b.textContent = it.label; if (it.cls) b.className = it.cls;
       b.addEventListener('click', e => { e.stopPropagation(); if (Date.now() - t0 < 120) return; /* clic du doigt qui se lève, pas un choix */ close(); it.fn(); }); menu.appendChild(b);
     });
-    document.body.appendChild(menu);
+    document.body.appendChild(menu); const T = hautMin(); Object.assign(menu.style, { maxHeight: `${innerHeight - T - 8}px`, overflowY: 'auto', boxSizing: 'border-box' }); /* téléphone couché : un long menu défile */
     const w = menu.offsetWidth, h = menu.offsetHeight, W = innerWidth, H = innerHeight;
     /* 28/12/2026 : jamais sous le doigt (près du haut de l'écran, le lever du doigt touchait aussitôt un bouton du menu) : au-dessus, sinon dessous, sinon à côté */
     let l = Math.max(8, Math.min(W - w - 8, x - w / 2)), t = y - h - 24;
-    if (t < 8) { if (y + 24 + h <= H - 8) t = y + 24; else { t = Math.max(8, Math.min(H - h - 8, y - h / 2)); l = x + 30 + w <= W - 8 ? x + 30 : Math.max(8, x - 30 - w); } }
-    menu.style.left = l + 'px'; menu.style.top = Math.min(t, Math.max(8, H - h - 8)) + 'px';
+    if (t < T) { const u = Math.max(T, y + 24); if (u + h <= H - 8) t = u; else { t = Math.max(T, Math.min(H - h - 8, y - h / 2)); l = x + 30 + w <= W - 8 ? x + 30 : Math.max(8, x - 30 - w); } }
+    menu.style.left = l + 'px'; menu.style.top = Math.min(t, Math.max(T, H - h - 8)) + 'px';
     setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   }
   /* 27/12/2026 : ↶ pendant l'attente arrête l'attente, et rien d'autre (undo.js) */

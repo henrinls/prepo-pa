@@ -28,7 +28,7 @@
   items.forEach(d => $(d.id).classList.add('smHidden'));
   const pop = document.createElement('div'); pop.id = 'showPop'; pop.className = 'hidden'; document.body.appendChild(pop);
   const bg = $('bgBox'), hold = $('bgHold');
-  { const st = document.createElement('style'); st.textContent = `#showPop{max-height:min(72vh,calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}#showPop .sph{position:sticky;top:-6px;z-index:2;background:#141414;padding:6px 0 4px 6px!important;margin:-6px 0 -4px}#showPop>button{flex:none}
+  { const st = document.createElement('style'); st.textContent = `#showPop{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}#showPop .sph{position:sticky;top:-6px;z-index:2;background:#141414;padding:6px 0 4px 6px!important;margin:-6px 0 -4px}#showPop>button{flex:none}
 #showPop #bgBox{display:flex;flex-direction:column;gap:6px;padding:6px 2px 2px;white-space:normal;max-width:360px}#showPop #bgBox div.bgph{color:#fff;font-size:13px;font-weight:700;margin-top:6px}#showPop #bgBox .hint{font-size:11.5px;white-space:normal;margin:0}#showPop #bgBox button{color:#ddd;white-space:normal;overflow-wrap:anywhere;min-width:0;height:auto;padding:6px 8px;line-height:1.25}#showPop #bgBox button span{text-decoration:none!important}#showPop #bgBox button svg{opacity:1}#showPop #bgBox label{font-size:12px;color:#bbb}`; document.head.append(st); }
   let open = false; const visible = d => !$(d.id).classList.contains('hidden'), lab = d => ($(d.id).dataset.sm || (typeof d.label === 'function' ? d.label() : d.label)); /* data-sm sur le bouton = libellé propre à l'appli */
   function render() {
@@ -40,7 +40,7 @@
     const h = document.createElement('div'); h.className = 'sph'; h.innerHTML = '<b>Affichage</b><button class="spx" title="Fermer">✕</button>'; h.querySelector('button').addEventListener('click', e => { e.stopPropagation(); close(); }); add(h);
     items.filter(visible).forEach(d => { const on = $(d.id).classList.contains('on'), x = document.createElement('button'); x.className = on ? 'on' : ''; x.innerHTML = `${d.svg}<span></span>`; x.querySelector('span').textContent = lab(d); x.title = (on ? 'Masquer : ' : 'Afficher : ') + lab(d);
       x.addEventListener('click', e => { e.stopPropagation(); $(d.id).click(); setTimeout(render, 30); }); add(x); });
-    const r = btn.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`; pop.scrollTop = sc;
+    const r = btn.getBoundingClientRect(); pop.style.maxWidth = `${Math.round(innerWidth - r.right - 12)}px`; pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(hautMin(), Math.min(innerHeight - pop.offsetHeight - 8, r.top + r.height / 2 - pop.offsetHeight / 2)))}px`; pop.scrollTop = sc;
   }
   function close() { if (open) { open = false; render(); } }
   btn.addEventListener('click', e => { e.stopPropagation(); open = !open; if (open) try { closeSheet(); } catch (er) {} render(); if (open) pop.scrollTop = 0; });

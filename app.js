@@ -1,6 +1,7 @@
 'use strict';
 // Filet de sécurité : toute erreur s'affiche au lieu de laisser une carte vide
 window.addEventListener('error', e => {
+  if (/^Script error\.?$/.test(e.message || '') && !e.filename) return; /* 28/12/2026 : erreur d'un script qui n'est pas à nous (feuille « Partager » de Safari) */
   const t = document.getElementById('toast');
   if (t) { t.textContent = 'Erreur : ' + (e.message || 'inconnue') + ' — ferme et rouvre l\'appli'; t.classList.remove('hidden'); }
 });
@@ -10,7 +11,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.28.4';
+const VERSION = '1.28.5';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -800,7 +801,7 @@ function syncPlaceBtn() {
   $('qRepAdd').classList.toggle('on', open || repMenu); $('repAddPop').classList.toggle('hidden', !repMenu);
   if (repMenu) { // ◆, 📡 et rose des vents à droite du ＋◆, l'un sous l'autre
     const r = $('qRepAdd').getBoundingClientRect(), pop = $('repAddPop');
-    pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(8, Math.min(r.top + r.height / 2 - 22, innerHeight - pop.offsetHeight - 8)))}px`; /* 28/12/2026 : téléphone couché, la rose des vents sortait de l'écran */
+    pop.style.left = `${Math.round(r.right + 6)}px`; pop.style.top = `${Math.round(Math.max(hautMin(), Math.min(r.top + r.height / 2 - 22, innerHeight - pop.offsetHeight - 8)))}px`; /* 28/12/2026 : téléphone couché, la rose des vents sortait de l'écran */
   }
 }
 // ＋◆ des repères (26 nov. 2026, demandes d'Henri, v1.13.2) : un appui ouvre un menu de deux boutons :
