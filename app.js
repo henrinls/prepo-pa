@@ -10,7 +10,7 @@ document.addEventListener('focusout', e => {
   if (!e.target || !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 60);
 });
-const VERSION = '1.28.2';
+const VERSION = '1.28.3';
 const APP_ID = 'pa';
 // Fonds de carte : fonds.js (commun aux 4 applis carte, 09/12/2026) — BASEMAPS, liste des fonds, superposition, photos géoréférencées, fonds importés (bgfiles.js)
 const TILE_CACHE = 'pa-tiles-v1';
@@ -22,10 +22,11 @@ const DEFAULT_PARAMS = {
   d0: 128, s0: 133, h0: 160,    // prépo par vent nul : profondeur, déport latéral, hauteur (m)
   dM: -30, sM: 30, hM: 70,      // prépo au vent max (profondeur négative = de l'autre côté de la cible)
   zoneFrac: 0.5,                // prépo = segment perpendiculaire au vent, long comme la largeur du secteur à cette fraction de la distance de la prépo (0 = point)
+  calNul: 1,                    // étalonnage : sous ce vent (m/s), le saut compte comme « vent nul » (28/12/2026, accord d'Henri)
   ticks: true,
   c20: true                     // cercle des 20 m autour de la cible (25 nov. 2026, demande d'Henri), indépendant du cercle des 100 m
 };
-const PROFILE_KEYS = ['sector', 'vmax', 'd0', 's0', 'h0', 'dM', 'sM', 'hM', 'zoneFrac'];
+const PROFILE_KEYS = ['sector', 'vmax', 'd0', 's0', 'h0', 'dM', 'sM', 'hM', 'zoneFrac', 'calNul'];
 const C20_R = 20; // cercle des 20 m : pointillé blanc très fin (25 nov. 2026)
 const ROSE_R = 100; // rayon de la rosace autour de la cible (m), fixe ; le secteur de finale va toujours jusqu'à elle
 const C_TARGET = '#ff2020', C_SECTOR = '#ff8c00', C_PREPO = '#ff2020', C_PATH = '#ffd400', C_REP = '#ffffff';
@@ -1680,6 +1681,7 @@ Undo.init({ toast, mode: undoMode, hold: () => ['dialog', 'nzDlg', 'calChoose'].
    par la cible, poignée ou −5 −1 +1 +5) et hauteur (proposée : celle de la manœuvre pour ce vent) → la manœuvre est recalculée :
    la prépo varie en ligne droite avec le vent, entre le vent nul et le vent max. Prépo posée par vent v > 0 : le point « vent nul »
    reste la référence et le point « vent max » est recalculé ; posée par vent nul : c'est le point « vent max » qui reste.
+   v1.28.3 : sous calNul (1 m/s), vent compté comme nul ; à 0,3 m/s, l'écart avec le vent nul était multiplié par 23 pour le vent max.
    Le côté (prépo à droite / à gauche) prend le côté où la prépo a été posée. */
 function setManeuver(k, v) { current.params[k] = v; profile[k] = v; }
 function startCalib() {
@@ -1696,11 +1698,11 @@ function applyCalib(r) {
   const down = { x: -Math.sin(W), y: -Math.cos(W) }, right = { x: Math.cos(W), y: -Math.sin(W) };
   const d = q.x * down.x + q.y * down.y, ss = q.x * right.x + q.y * right.y, s = Math.abs(ss), h = r.h, v = Math.max(0, +r.spd || 0);
   current.side = ss >= 0 ? 'D' : 'G';
-  const R = x => Math.round(x);
-  if (v < 0.05) { setManeuver('d0', R(d)); setManeuver('s0', R(s)); setManeuver('h0', R(h)); }
+  const R = x => Math.round(x), nul = v < Math.max(0.05, Math.min(vm, +p.calNul || 0)), vt = String(Math.round(v * 10) / 10).replace('.', ',');
+  if (nul) { setManeuver('d0', R(d)); setManeuver('s0', R(s)); setManeuver('h0', R(h)); }
   else { const k = vm / Math.min(v, vm) /* 28/12/2026 : au-dessus du vent max, la prépo est celle du vent max */, ex = (x0, x) => R(x0 + (x - x0) * k); setManeuver('dM', ex(+p.d0 || 0, d)); setManeuver('sM', ex(+p.s0 || 0, s)); setManeuver('hM', ex(+p.h0 || 0, h)); }
   store.set('pa.profile', profile); zones.forEach(applyProfile); store.set('pa.zones', zones);
   persist(); fillInputs(); redraw();
-  toast(v < 0.05 ? `Prépo par vent nul : ${R(d)} m de profondeur, ${R(s)} m de déport, ${R(h)} m` : `Prépo à ${String(Math.round(v * 10) / 10).replace('.', ',')} m/s gardée ; vent max recalculé : ${p.dM} m · ${p.sM} m · ${p.hM} m`);
+  toast(nul ? `${v < 0.05 ? 'Prépo par vent nul' : `Vent de ${vt} m/s compté comme nul. Prépo`} : ${R(d)} m de profondeur, ${R(s)} m de déport, ${R(h)} m` : `Prépo à ${vt} m/s gardée ; vent max recalculé : ${p.dM} m · ${p.sM} m · ${p.hM} m`);
 }
 $('btnCalib').addEventListener('click', startCalib);

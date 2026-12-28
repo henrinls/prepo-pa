@@ -44,7 +44,7 @@ Les étapes sont dans le `CLAUDE.md` du dossier parent. Ici :
 - Segment de prépo : perpendiculaire au vent, long comme la largeur du secteur à `zoneFrac` × distance de la prépo (0 = simple point).
 - **Barbule** : toujours le vent réel (`netWind`), jamais le vent forcé ; seule sa place suit le vent utilisé, pour rester hors du secteur.
 - Réglages communs à toutes les zones (règle commune) : ici, la manœuvre. Valeurs par défaut (`DEFAULT_PARAMS`) = une vraie manœuvre, choisie par Henri : ne pas les changer sans son accord.
-- Étalonnage : prépo posée par vent nul → change le vent nul ; par vent > 0 → le vent nul reste, le vent max est recalculé.
+- Étalonnage : prépo posée par vent nul, ou sous `calNul` (1 m/s, réglable ; accord d'Henri, 28/12/2026) → change le vent nul ; au-dessus → le vent nul reste, le vent max est recalculé.
 - Zones importées : elles prennent la manœuvre en place. Importer une manœuvre = remplacer la manœuvre, sans toucher aux zones.
 
 ## Pièges à ne pas réintroduire
