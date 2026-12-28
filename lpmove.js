@@ -17,14 +17,17 @@ const LPMove = (() => {
   function outside(e) { if (menu && !menu.contains(e.target)) close(); }
   function open(x, y, items) {
     close(); if (!items || !items.length) return;
-    menu = document.createElement('div'); menu.id = 'lpMenu';
+    menu = document.createElement('div'); menu.id = 'lpMenu'; const t0 = Date.now();
     items.concat([{ label: 'Annuler', cls: 'lpc', fn: () => {} }]).forEach(it => {
       const b = document.createElement('button'); b.textContent = it.label; if (it.cls) b.className = it.cls;
-      b.addEventListener('click', e => { e.stopPropagation(); close(); it.fn(); }); menu.appendChild(b);
+      b.addEventListener('click', e => { e.stopPropagation(); if (Date.now() - t0 < 120) return; /* clic du doigt qui se lève, pas un choix */ close(); it.fn(); }); menu.appendChild(b);
     });
     document.body.appendChild(menu);
     const w = menu.offsetWidth, h = menu.offsetHeight, W = innerWidth, H = innerHeight;
-    menu.style.left = Math.max(8, Math.min(W - w - 8, x - w / 2)) + 'px'; menu.style.top = Math.max(8, Math.min(H - h - 8, y - h - 24)) + 'px';
+    /* 28/12/2026 : jamais sous le doigt (près du haut de l'écran, le lever du doigt touchait aussitôt un bouton du menu) : au-dessus, sinon dessous, sinon à côté */
+    let l = Math.max(8, Math.min(W - w - 8, x - w / 2)), t = y - h - 24;
+    if (t < 8) { if (y + 24 + h <= H - 8) t = y + 24; else { t = Math.max(8, Math.min(H - h - 8, y - h / 2)); l = x + 30 + w <= W - 8 ? x + 30 : Math.max(8, x - 30 - w); } }
+    menu.style.left = l + 'px'; menu.style.top = Math.min(t, Math.max(8, H - h - 8)) + 'px';
     setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   }
   /* 27/12/2026 : ↶ pendant l'attente arrête l'attente, et rien d'autre (undo.js) */

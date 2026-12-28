@@ -237,3 +237,7 @@ button,input,select,label,a{touch-action:manipulation}
 /* 28/12/2026 : téléphone couché, l'encoche cachait le bord des fenêtres pleine largeur (onglet, débuts de ligne, ✕). Vu sur l'écran d'iPhone simulé */
 #sheet{padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
 #calBox,body #pdfView .pvbar{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%} /* 28/12/2026 : iPhone couché, Safari grossissait certains textes (consigne du calage photo) */
+/* 28/12/2026 : calage d'une photo, téléphone couché : boutons à droite, toute la hauteur pour la photo (il n'en restait que 57 px) */
+@media (max-height:480px) and (orientation:landscape){#calBox{display:grid;grid-template-columns:minmax(0,1fr) 116px;grid-template-rows:auto minmax(0,1fr);column-gap:8px}#calText{grid-column:1/3;margin:0 0 6px;font-size:13px;line-height:1.3}#calBox .calbtns{flex-wrap:wrap;align-content:center;margin:0;min-height:0}#calBox .calbtns button{flex:1 1 100%;min-height:38px;max-height:46px;padding:0 4px}#calBox #calZout,#calBox #calZin{flex:1 1 40%}}
+body #pdfView .pvpages{margin-left:env(safe-area-inset-left);margin-right:env(safe-area-inset-right)} /* la page elle-même, à côté de l'encoche */
